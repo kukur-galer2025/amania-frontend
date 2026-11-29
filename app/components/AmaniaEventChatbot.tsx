@@ -23,6 +23,10 @@ import { safeStorage } from '@/app/utils/safeStorage';
 // ──────────────────────────────────────────────
 const isInternalPath = (l: string): boolean => l.startsWith('/') && !l.startsWith('//') && !l.startsWith('/\\');
 
+/** Model kadang menulis tautan katalog sebagai "[/e-products/slug]" (tanpa bagian (url)); jadikan tautan yang rapi. */
+const tidyBotLinks = (text: string): string =>
+  text.replace(/\[(\/(?:events|courses|e-products)\/[A-Za-z0-9-]{1,200})\](?!\()/g, '[Lihat detail]($1)');
+
 /** Tautan kartu: hanya jalur internal situs atau WhatsApp resmi (wa.me). Selain itu dibuang. */
 const safeCardLink = (link: unknown): string | undefined => {
   if (typeof link !== 'string') return undefined;
@@ -1354,7 +1358,7 @@ export default function AmaniaEventChatbot() {
 
                       <div className="w-full rounded-[20px] rounded-tl-md border border-slate-200/80 bg-white px-4 py-3.5 shadow-[0_2px_16px_-8px_rgba(15,23,42,0.16)] dark:border-white/[0.08] dark:bg-white/[0.05] dark:shadow-none">
                         <div className="break-words">
-                          <ReactMarkdown components={MarkdownComponents}>{msg.content}</ReactMarkdown>
+                          <ReactMarkdown components={MarkdownComponents}>{tidyBotLinks(msg.content)}</ReactMarkdown>
                         </div>
                       </div>
 
