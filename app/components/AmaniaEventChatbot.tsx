@@ -49,6 +49,18 @@ const CARD_TYPES = ['event', 'ticket', 'course', 'eproduct', 'cs'];
 const CARD_ICONS = ['calendar', 'ticket', 'check', 'clock', 'alert', 'course', 'package', 'headset'];
 const clip = (v: unknown, max: number): string | undefined => (typeof v === 'string' && v.trim() ? v.slice(0, max) : undefined);
 
+/** Gambar kartu: hanya path relatif di storage publik Laravel (sama seperti halaman katalog). URL penuh/skema lain ditolak. */
+const STORAGE_URL = process.env.NEXT_PUBLIC_STORAGE_URL || 'http://127.0.0.1:8000/storage';
+const safeCardImage = (v: unknown): string | undefined => {
+  if (typeof v !== 'string') return undefined;
+  // Kartu yang dipulihkan dari riwayat sesi sudah berisi URL lengkap storage: kupas awalannya lalu validasi ulang.
+  let p = v.trim();
+  if (p.startsWith(`${STORAGE_URL}/`)) p = p.slice(STORAGE_URL.length + 1);
+  p = p.replace(/^\/+/, '');
+  if (!p || p.length > 300 || p.includes('..') || !/^[A-Za-z0-9/_.\-]+$/.test(p)) return undefined;
+  return `${STORAGE_URL}/${p}`;
+};
+
 /** Validasi & normalisasi kartu dari AI: bentuk dibatasi, teks dipotong, tautan disaring. Kartu tanpa judul dibuang. */
 const sanitizeCard = (raw: any): RichCard | null => {
   if (!raw || typeof raw !== 'object') return null;
@@ -63,6 +75,8 @@ const sanitizeCard = (raw: any): RichCard | null => {
     detail: clip(raw.detail, 120),
     link: safeCardLink(raw.link),
     icon: CARD_ICONS.includes(raw.icon) ? raw.icon : undefined,
+    image: safeCardImage(raw.image),
+    variant: raw.variant === 'catalog' ? 'catalog' : undefined,
   };
 };
 
@@ -174,6 +188,8 @@ interface RichCard {
   detail?: string;
   link?: string;
   icon?: 'calendar' | 'ticket' | 'check' | 'clock' | 'alert' | 'course' | 'package' | 'headset';
+  image?: string; // URL gambar sampul (sudah disaring safeCardImage)
+  variant?: 'catalog'; // kartu item katalog (produk/kursus/webinar) → tampilan sampul
 }
 
 // ──────────────────────────────────────────────
@@ -225,6 +241,87 @@ const CARD_TILES: Record<string, string> = {
   event: 'from-indigo-500 to-violet-600 shadow-indigo-500/30',
 };
 
+// ──────────────────────────────────────────────
+// KARTU KATALOG (produk / kursus / webinar) — sampul, harga rata kanan, ajakan "Lihat detail"
+// ──────────────────────────────────────────────
+const CATALOG_META: Record<string, { label: string; icon: React.ReactNode; cta: string }> = {
+  eproduct: { label: 'E-Product', icon: <Package size={22} strokeWidth={1.75} />, cta: 'Lihat detail' },
+  course: { label: 'Kursus', icon: <GraduationCap size={22} strokeWidth={1.75} />, cta: 'Lihat kursus' },
+  event: { label: 'Webinar', icon: <CalendarDays size={22} strokeWidth={1.75} />, cta: 'Lihat jadwal' },
+};
+
+const priceTone = (label: string) => {
+  const l = label.toLowerCase();
+  if (l === 'gratis') return 'text-emerald-600 dark:text-emerald-400';
+  if (l === 'penuh') return 'text-rose-600 dark:text-rose-400';
+  return 'text-slate-900 dark:text-white';
+};
+
+const CatalogCard = ({ card }: { card: RichCard }) => {
+  const [imageFailed, setImageFailed] = useState(false);
+  const meta = CATALOG_META[card.type] ?? CATALOG_META.eproduct;
+  const tile = CARD_TILES[card.type] ?? CARD_TILES.event;
+  const showImage = Boolean(card.image) && !imageFailed;
+  const category = card.subtitle?.replace(/^Kategori:\s*/i, '');
+
+  return (
+    <Link
+      href={card.link!}
+      className="group/cat relative flex w-full gap-3 overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_28px_-18px_rgba(15,23,42,0.35)] transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-300/80 hover:shadow-[0_16px_36px_-18px_rgba(99,102,241,0.55)] dark:border-white/[0.08] dark:bg-white/[0.05] dark:shadow-[0_12px_32px_-20px_rgba(0,0,0,0.9)] dark:hover:border-violet-400/35"
+    >
+      {/* garis aksen emas di tepi atas */}
+      <span aria-hidden className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-amber-400/70 to-transparent opacity-70 transition-opacity group-hover/cat:opacity-100 dark:via-amber-300/50" />
+
+      {/* Sampul */}
+      <div className="relative h-[88px] w-[88px] shrink-0 overflow-hidden rounded-xl ring-1 ring-black/5 dark:ring-white/10">
+        {showImage ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={card.image}
+            alt={card.title}
+            loading="lazy"
+            onError={() => setImageFailed(true)}
+            className="h-full w-full object-cover transition-transform duration-500 group-hover/cat:scale-[1.06]"
+          />
+        ) : (
+          <div className={`flex h-full w-full items-center justify-center bg-gradient-to-br text-white ${tile}`}>
+            <span aria-hidden className="absolute -right-4 -top-4 h-14 w-14 rounded-full bg-white/20 blur-md" />
+            {meta.icon}
+          </div>
+        )}
+        <span aria-hidden className="pointer-events-none absolute inset-0 rounded-xl bg-gradient-to-t from-black/15 to-transparent" />
+      </div>
+
+      {/* Isi */}
+      <div className="flex min-w-0 flex-1 flex-col py-0.5">
+        <div className="flex items-start justify-between gap-2">
+          <span className="mt-0.5 inline-flex min-w-0 items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-[0.14em] text-violet-600 dark:text-violet-300">
+            <span className="h-1 w-1 shrink-0 rounded-full bg-amber-400" />
+            <span className="truncate">{meta.label}</span>
+          </span>
+          {card.badge && (
+            <span className={`shrink-0 text-right text-[13px] font-extrabold tabular-nums tracking-tight ${priceTone(card.badge.label)}`}>
+              {card.badge.label}
+            </span>
+          )}
+        </div>
+
+        <h5 className="mt-1 line-clamp-2 text-[13.5px] font-semibold leading-snug text-slate-900 dark:text-white">{card.title}</h5>
+
+        <div className="mt-auto flex items-end justify-between gap-2 pt-1.5">
+          <p className="min-w-0 truncate text-[11px] text-slate-500 dark:text-slate-400">
+            {[category, card.detail].filter(Boolean).join(' · ')}
+          </p>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-700 ring-1 ring-inset ring-violet-600/10 transition-colors group-hover/cat:bg-violet-600 group-hover/cat:text-white dark:bg-violet-500/15 dark:text-violet-200 dark:ring-violet-400/20 dark:group-hover/cat:bg-violet-500">
+            {meta.cta}
+            <ArrowRight size={12} className="transition-transform group-hover/cat:translate-x-0.5" />
+          </span>
+        </div>
+      </div>
+    </Link>
+  );
+};
+
 const RichCardComponent = ({ card, csUrl }: { card: RichCard; csUrl: string }) => {
   const iconMap: Record<string, React.ReactNode> = {
     calendar: <CalendarDays size={16} />,
@@ -236,6 +333,10 @@ const RichCardComponent = ({ card, csUrl }: { card: RichCard; csUrl: string }) =
     package: <Package size={16} />,
     headset: <Headphones size={16} />,
   };
+
+  if (card.variant === 'catalog' && card.link && isInternalPath(card.link)) {
+    return <CatalogCard card={card} />;
+  }
 
   const isCsCard = card.type === 'cs';
   const isExternalLink = card.link?.startsWith('http');
@@ -322,10 +423,22 @@ const RichCardComponent = ({ card, csUrl }: { card: RichCard; csUrl: string }) =
 // ──────────────────────────────────────────────
 // INDIKATOR MENGETIK
 // ──────────────────────────────────────────────
-const TypingIndicator = () => (
-  <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex items-end gap-2.5">
-    <BotAvatar size={28} />
-    <div className="flex items-center gap-2.5 rounded-2xl rounded-bl-md border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-sm dark:border-white/10 dark:bg-white/[0.06]">
+/** Baris identitas di atas setiap jawaban bot: avatar, nama, label AI, dan jam. */
+const BotMessageHeader = ({ name, time }: { name: string; time?: string }) => (
+  <div className="mb-2 flex items-center gap-2">
+    <BotAvatar size={24} />
+    <span className="truncate text-[12px] font-semibold tracking-tight text-slate-800 dark:text-slate-100">{name}</span>
+    <span className="shrink-0 rounded-md border border-amber-300/60 bg-gradient-to-b from-amber-50 to-amber-100/60 px-1.5 py-px text-[8.5px] font-bold uppercase tracking-[0.14em] text-amber-700 dark:border-amber-300/30 dark:from-amber-300/15 dark:to-amber-300/5 dark:text-amber-200">
+      AI
+    </span>
+    {time && <span className="shrink-0 text-[10.5px] text-slate-400 dark:text-slate-500">· {time}</span>}
+  </div>
+);
+
+const TypingIndicator = ({ name }: { name: string }) => (
+  <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+    <BotMessageHeader name={name} />
+    <div className="inline-flex items-center gap-2.5 rounded-2xl rounded-tl-md border border-slate-200/80 bg-white px-4 py-3 shadow-[0_2px_14px_-8px_rgba(15,23,42,0.18)] dark:border-white/10 dark:bg-white/[0.05]">
       <div className="flex items-center gap-1">
         {[0, 0.16, 0.32].map((delay, i) => (
           <motion.span
@@ -678,14 +791,21 @@ export default function AmaniaEventChatbot() {
       };
     }
 
+    // Sapaan bawaan menjelaskan siapa asisten ini dan apa fungsinya, agar pengguna baru tidak bingung.
+    const intro = 'Saya **Amania Digital Assistant**, asisten virtual berbasis AI dari Amania yang siap menjawab pertanyaan Anda seputar layanan Amania kapan saja.';
+    const services = '- 📅 Jadwal **webinar** dan sisa kuota kursi\n- 🎓 Informasi **kursus online** dan sertifikat\n- 📦 Katalog **e-product** (modul digital)';
+    const prompt = config.quick_chips.length > 0
+      ? 'Silakan ketik pertanyaan Anda, atau pilih salah satu pertanyaan cepat di bawah.'
+      : 'Silakan ketik pertanyaan Anda.';
+
     return {
       role: 'assistant',
       content: isAuth
-        ? `Halo **${name}**! 👋\n\nSaya **Amania Digital Assistant**. Saya bisa membantu Anda dengan:\n- 📅 Jadwal **webinar** dan sisa kuota kursi\n- 📦 Katalog **e-product** premium\n- 🎓 Informasi **kursus** dan sertifikat\n- 🎟️ Cek status tiket\n\nAda yang bisa saya bantu hari ini?`
-        : `Halo! 👋 Saya **Amania Digital Assistant**. Saya bisa membantu info **webinar**, **e-product**, dan **kursus online**.\n\nUntuk cek tiket dan riwayat pesanan, silakan **[masuk ke akun Anda](/login)**.\n\nAda yang bisa saya bantu?`,
+        ? `Halo **${name}**! 👋\n\n${intro}\n\nYang bisa saya bantu:\n${services}\n- 🎟️ Cek status **tiket dan transaksi** Anda\n\nBila kendala Anda perlu ditangani langsung, saya akan mengarahkan Anda ke **Customer Service**.\n\n${prompt}`
+        : `Halo! 👋\n\n${intro}\n\nYang bisa saya bantu:\n${services}\n\nUntuk cek status tiket dan transaksi, silakan **[masuk ke akun Anda](/login)** terlebih dahulu. Bila kendala Anda perlu ditangani langsung, saya akan mengarahkan Anda ke **Customer Service**.\n\n${prompt}`,
       timestamp: Date.now(),
     };
-  }, [config.welcome_message]);
+  }, [config.welcome_message, config.quick_chips.length]);
 
   useEffect(() => {
     if (isOpen && messages.length === 0) {
@@ -1134,10 +1254,11 @@ export default function AmaniaEventChatbot() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 28, scale: 0.98 }}
             transition={{ type: 'spring', damping: 28, stiffness: 260 }}
-            className={`fixed z-[100] flex flex-col overflow-hidden border border-slate-200/70 bg-white shadow-[0_44px_110px_-34px_rgba(15,23,42,0.65)] dark:border-white/10 dark:bg-[#0b0c1d] ${windowLayout}`}
+            className={`fixed z-[100] flex flex-col overflow-hidden border border-slate-200/70 bg-white shadow-[0_44px_110px_-34px_rgba(15,23,42,0.65),0_0_0_1px_rgba(251,191,36,0.08)] dark:border-white/10 dark:bg-[#0b0c1d] ${windowLayout}`}
           >
             {/* ───────── HEADER ───────── */}
             <header className={`relative shrink-0 overflow-hidden bg-gradient-to-br from-[#0d0e2a] via-[#17154a] to-[#0f1237] px-4 text-white sm:px-5 ${compact ? 'py-2' : 'pb-3.5 pt-4'}`}>
+              <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.07)_1px,transparent_1px)] [background-size:14px_14px] [mask-image:linear-gradient(to_bottom,#000,transparent_85%)]" />
               <div className="pointer-events-none absolute -right-16 -top-20 h-52 w-52 rounded-full bg-violet-500/25 blur-3xl" />
               <div className="pointer-events-none absolute -bottom-16 -left-10 h-40 w-40 rounded-full bg-amber-300/10 blur-3xl" />
 
@@ -1195,53 +1316,62 @@ export default function AmaniaEventChatbot() {
             </header>
 
             {/* ───────── PESAN ───────── */}
-            <div className="relative min-h-0 flex-1 bg-gradient-to-b from-slate-50 via-white to-slate-50/70 dark:from-[#0b0c1d] dark:via-[#0d0e22] dark:to-[#0b0c1d]">
+            <div className="relative min-h-0 flex-1 bg-[#f7f7fb] dark:bg-[#0b0c1d]">
+              {/* pendar halus di bawah header */}
+              <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-[radial-gradient(ellipse_at_top,rgba(124,58,237,0.08),transparent_70%)] dark:bg-[radial-gradient(ellipse_at_top,rgba(124,58,237,0.16),transparent_70%)]" />
               <div
                 ref={chatBodyRef}
-                className="custom-scrollbar absolute inset-0 space-y-4 overflow-y-auto overscroll-contain px-3.5 py-4 sm:px-4"
+                className="custom-scrollbar absolute inset-0 space-y-5 overflow-y-auto overscroll-contain px-4 pb-5 pt-4 sm:px-5"
                 aria-live="polite"
               >
+                {messages.length > 0 && (
+                  <div aria-hidden className="flex items-center gap-3 text-[9.5px] font-semibold uppercase tracking-[0.2em] text-slate-400 dark:text-slate-500">
+                    <span className="h-px flex-1 bg-gradient-to-r from-transparent to-slate-200 dark:to-white/10" />
+                    Hari ini
+                    <span className="h-px flex-1 bg-gradient-to-l from-transparent to-slate-200 dark:to-white/10" />
+                  </div>
+                )}
                 {messages.map((msg, idx) => {
                   const isUser = msg.role === 'user';
                   // Bubble kosong saat menunggu teks pertama digantikan indikator mengetik
                   if (!isUser && !msg.content && msg.isStreaming) return null;
 
-                  return (
-                    <div key={idx} className={`flex items-start gap-2.5 ${isUser ? 'flex-row-reverse' : ''}`}>
-                      {!isUser && <BotAvatar size={28} />}
-
-                      <div className={`flex min-w-0 max-w-[88%] flex-col gap-1.5 ${isUser ? 'items-end' : 'items-start'}`}>
-                        <div
-                          className={
-                            isUser
-                              ? 'max-w-full rounded-2xl rounded-tr-md bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-600 px-3.5 py-2.5 text-white shadow-[0_12px_26px_-14px_rgba(99,102,241,0.9)]'
-                              : 'max-w-full rounded-2xl rounded-tl-md border border-slate-200/80 bg-white px-3.5 py-3 shadow-[0_2px_12px_-6px_rgba(15,23,42,0.12)] dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none'
-                          }
-                        >
-                          {isUser ? (
-                            <p className="whitespace-pre-wrap break-words text-[13.5px] leading-[1.6]">{msg.content}</p>
-                          ) : (
-                            <div className="break-words">
-                              <ReactMarkdown components={MarkdownComponents}>{msg.content}</ReactMarkdown>
-                            </div>
-                          )}
+                  // Pengguna: gelembung rata kanan. Bot: baris identitas + jawaban selebar penuh (tepi kiri sampai kanan).
+                  if (isUser) {
+                    return (
+                      <div key={idx} className="flex flex-col items-end gap-1">
+                        <div className="max-w-[85%] rounded-[20px] rounded-tr-md bg-gradient-to-br from-[#4f46e5] via-[#6d28d9] to-[#7e22ce] px-4 py-2.5 text-white shadow-[0_14px_30px_-16px_rgba(91,33,182,0.95)] ring-1 ring-inset ring-white/10">
+                          <p className="whitespace-pre-wrap break-words text-[13.5px] leading-[1.6]">{msg.content}</p>
                         </div>
+                        {msg.timestamp && <span className="px-1 text-[10.5px] text-slate-400 dark:text-slate-500">{fmtTime(msg.timestamp)}</span>}
+                      </div>
+                    );
+                  }
 
-                        {msg.richCards && msg.richCards.length > 0 && (
-                          <div className="w-full space-y-2">
-                            {msg.richCards.map((card, ci) => (
-                              <RichCardComponent key={ci} card={card} csUrl={config.cs_whatsapp_url} />
-                            ))}
-                          </div>
-                        )}
+                  return (
+                    <div key={idx} className="w-full">
+                      <BotMessageHeader name={config.bot_name} time={!msg.isStreaming ? fmtTime(msg.timestamp) : undefined} />
 
-                        {/* Jam + feedback */}
+                      <div className="w-full rounded-[20px] rounded-tl-md border border-slate-200/80 bg-white px-4 py-3.5 shadow-[0_2px_16px_-8px_rgba(15,23,42,0.16)] dark:border-white/[0.08] dark:bg-white/[0.05] dark:shadow-none">
+                        <div className="break-words">
+                          <ReactMarkdown components={MarkdownComponents}>{msg.content}</ReactMarkdown>
+                        </div>
+                      </div>
+
+                      {msg.richCards && msg.richCards.length > 0 && (
+                        <div className="mt-2 w-full space-y-2">
+                          {msg.richCards.map((card, ci) => (
+                            <RichCardComponent key={ci} card={card} csUrl={config.cs_whatsapp_url} />
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Aksi jawaban: rata kanan */}
+                      <div>
                         {!msg.isStreaming && (
-                          <div className="flex items-center gap-1.5 px-1 text-[10.5px] text-slate-400 dark:text-slate-500">
-                            {msg.timestamp && <span>{fmtTime(msg.timestamp)}</span>}
-                            {!isUser && msg.content && (
+                          <div className="mt-1.5 flex items-center justify-end gap-1 px-0.5 text-[10.5px] text-slate-400 dark:text-slate-500">
+                            {msg.content && (
                               <span className="flex items-center gap-0.5">
-                                <span className="mr-0.5">·</span>
                                 <button
                                   onClick={() => copyMessage(idx, msg.content)}
                                   aria-label={copiedIdx === idx ? 'Jawaban tersalin' : 'Salin jawaban'}
@@ -1257,8 +1387,9 @@ export default function AmaniaEventChatbot() {
                                 </button>
                               </span>
                             )}
-                            {!isUser && msg.messageId && (
+                            {msg.messageId && (
                               <span className="flex items-center gap-0.5">
+                                <span className="mx-0.5 h-3 w-px bg-slate-200 dark:bg-white/10" aria-hidden />
                                 <button
                                   onClick={() => sendFeedback(idx, 'up')}
                                   aria-label="Jawaban membantu"
@@ -1285,7 +1416,7 @@ export default function AmaniaEventChatbot() {
                                 >
                                   <ThumbsDown size={12} fill={msg.feedback === 'down' ? 'currentColor' : 'none'} />
                                 </button>
-                                {msg.feedback && <span className="ml-0.5">Terima kasih atas masukan Anda</span>}
+                                {msg.feedback && <span className="order-first mr-1">Terima kasih atas masukan Anda</span>}
                               </span>
                             )}
                           </div>
@@ -1295,7 +1426,7 @@ export default function AmaniaEventChatbot() {
                   );
                 })}
 
-                {showTyping && <TypingIndicator />}
+                {showTyping && <TypingIndicator name={config.bot_name} />}
                 <div ref={messagesEndRef} />
               </div>
 
@@ -1317,29 +1448,50 @@ export default function AmaniaEventChatbot() {
 
             {/* ───────── PERTANYAAN CEPAT ───────── */}
             {showChips && (
-              <div className="shrink-0 border-t border-slate-200/60 bg-white/80 pb-1 pt-2.5 backdrop-blur dark:border-white/5 dark:bg-white/[0.02]">
+              <div className="shrink-0 border-t border-slate-200/70 bg-white px-4 pb-1 pt-3 dark:border-white/[0.06] dark:bg-[#0d0e22] sm:px-5">
                 {!compact && (
-                  <p className="mb-1.5 px-3.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 sm:px-4">Pertanyaan populer</p>
+                  <p className="mb-2 flex items-center gap-1.5 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+                    <Sparkles size={10} className="text-amber-500 dark:text-amber-300" /> Mulai dengan pertanyaan populer
+                  </p>
                 )}
-                <div className="scrollbar-hide flex gap-1.5 overflow-x-auto px-3.5 pb-1.5 sm:px-4 [-webkit-mask-image:linear-gradient(to_right,transparent,#000_12px,#000_calc(100%_-_28px),transparent)] [mask-image:linear-gradient(to_right,transparent,#000_12px,#000_calc(100%_-_28px),transparent)]">
-                  {config.quick_chips.map((chip, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => handleSend(chip.query)}
-                      className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 text-[12px] font-medium text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all hover:-translate-y-px hover:border-violet-300 hover:bg-violet-50 hover:text-violet-700 hover:shadow-md active:translate-y-0 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-200 dark:hover:border-violet-400/40 dark:hover:bg-violet-500/10 dark:hover:text-violet-200"
-                    >
-                      <span aria-hidden="true">{chip.icon}</span>
-                      <span>{chip.label}</span>
-                    </button>
-                  ))}
-                </div>
+                {compact ? (
+                  <div className="scrollbar-hide flex gap-1.5 overflow-x-auto pb-1.5">
+                    {config.quick_chips.map((chip, idx) => (
+                      <button
+                        key={idx}
+                        onClick={() => handleSend(chip.query)}
+                        className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 text-[12px] font-medium text-slate-700 transition-colors hover:border-violet-300 hover:text-violet-700 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-200"
+                      >
+                        <span aria-hidden="true">{chip.icon}</span>
+                        <span>{chip.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-1.5 pb-2">
+                    {config.quick_chips.map((chip, idx) => (
+                      <button
+                        key={idx}
+                        onClick={() => handleSend(chip.query)}
+                        title={chip.query}
+                        className="group/chip flex min-w-0 items-center gap-2 rounded-xl border border-slate-200/90 bg-white py-1.5 pl-1.5 pr-2.5 text-left text-[12px] font-medium text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all hover:-translate-y-px hover:border-violet-300 hover:shadow-[0_8px_20px_-12px_rgba(99,102,241,0.5)] active:translate-y-0 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-slate-200 dark:hover:border-violet-400/40"
+                      >
+                        <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-50 text-[14px] ring-1 ring-slate-200/70 dark:bg-white/[0.06] dark:ring-white/10">
+                          {chip.icon}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{chip.label}</span>
+                        <ArrowRight size={12} className="shrink-0 text-violet-500 opacity-0 transition-all group-hover/chip:translate-x-0.5 group-hover/chip:opacity-100 dark:text-violet-300" />
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
             {/* ───────── INPUT ───────── */}
-            <footer className="shrink-0 border-t border-slate-200/70 bg-white px-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 dark:border-white/10 dark:bg-[#0b0c1d] sm:px-4 sm:pb-3">
-              <div className="flex items-end gap-2">
-                <div className="flex-1 rounded-2xl bg-slate-100/80 ring-1 ring-transparent transition-all focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(139,92,246,0.10)] focus-within:ring-violet-500/40 dark:bg-white/[0.06] dark:focus-within:bg-white/[0.08]">
+            <footer className={`shrink-0 bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 dark:bg-[#0d0e22] sm:px-5 sm:pb-3.5 ${showChips ? '' : 'border-t border-slate-200/70 dark:border-white/[0.06]'}`}>
+              <div className="flex items-end gap-1.5 rounded-[22px] border border-slate-200 bg-slate-50/80 p-1.5 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] transition-all focus-within:border-violet-400/70 focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(139,92,246,0.10)] dark:border-white/10 dark:bg-white/[0.04] dark:focus-within:border-violet-400/50 dark:focus-within:bg-white/[0.06]">
+                <div className="min-w-0 flex-1">
                   <textarea
                     ref={inputRef}
                     value={input}
@@ -1359,8 +1511,8 @@ export default function AmaniaEventChatbot() {
                     rows={1}
                     disabled={isLoading}
                     // 16px di HP mencegah iOS memperbesar layar saat input difokuskan
-                    className="block max-h-[110px] w-full resize-none bg-transparent px-3.5 py-2.5 text-[16px] leading-[1.45] text-slate-800 outline-none placeholder:text-slate-400 disabled:opacity-60 dark:text-slate-100 dark:placeholder:text-slate-500 sm:text-[13.5px] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                    style={{ height: '42px' }}
+                    className="block max-h-[110px] w-full resize-none bg-transparent px-3 py-[9px] text-[16px] leading-[1.45] text-slate-800 outline-none placeholder:text-slate-400 disabled:opacity-60 dark:!bg-transparent dark:text-slate-100 dark:placeholder:text-slate-500 sm:text-[13.5px] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                    style={{ height: '40px' }}
                   />
                 </div>
 
@@ -1371,7 +1523,7 @@ export default function AmaniaEventChatbot() {
                     id="amania-chatbot-stop"
                     aria-label="Hentikan jawaban"
                     title="Hentikan jawaban"
-                    className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-white shadow-[0_10px_24px_-10px_rgba(15,23,42,0.7)] transition-all hover:scale-105 active:scale-95 dark:bg-white dark:text-slate-900"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[16px] bg-slate-900 text-white shadow-[0_10px_24px_-10px_rgba(15,23,42,0.7)] transition-all hover:scale-105 active:scale-95 dark:bg-white dark:text-slate-900"
                   >
                     <Square size={13} fill="currentColor" />
                   </button>
@@ -1381,10 +1533,10 @@ export default function AmaniaEventChatbot() {
                     disabled={!input.trim()}
                     id="amania-chatbot-send"
                     aria-label="Kirim pesan"
-                    className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-2xl transition-all ${
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[16px] transition-all ${
                       input.trim()
-                        ? 'bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-600 text-white shadow-[0_12px_26px_-10px_rgba(99,102,241,0.9)] hover:scale-105 active:scale-95'
-                        : 'cursor-not-allowed bg-slate-200 text-slate-400 dark:bg-white/10 dark:text-slate-500'
+                        ? 'bg-gradient-to-br from-[#4f46e5] via-[#6d28d9] to-[#7e22ce] text-white shadow-[0_12px_26px_-10px_rgba(91,33,182,0.95)] ring-1 ring-inset ring-white/15 hover:scale-105 active:scale-95'
+                        : 'cursor-not-allowed bg-slate-200/80 text-slate-400 dark:bg-white/10 dark:text-slate-500'
                     }`}
                   >
                     <Send size={16} className="-translate-x-px translate-y-px" />
@@ -1406,7 +1558,8 @@ export default function AmaniaEventChatbot() {
                 </p>
               )}
               {!compact && (
-                <p className="mt-2 text-center text-[10.5px] leading-snug text-slate-400 dark:text-slate-500">
+                <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[10.5px] leading-snug text-slate-400 dark:text-slate-500">
+                  <ShieldCheck size={11} className="shrink-0 text-amber-500/80 dark:text-amber-300/70" />
                   Didukung Hybrid RAG · AI bisa keliru, periksa informasi penting
                 </p>
               )}
