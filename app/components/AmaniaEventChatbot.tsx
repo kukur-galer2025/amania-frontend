@@ -1434,6 +1434,9 @@ export default function AmaniaEventChatbot() {
                 <div ref={messagesEndRef} />
               </div>
 
+              {/* Tepi bawah area pesan memudar halus, agar teks tidak tampak "terpotong" oleh panel di bawahnya */}
+              <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-[#f7f7fb] to-transparent dark:from-[#0b0c1d]" />
+
               <AnimatePresence>
                 {showScrollDown && (
                   <motion.button
@@ -1452,43 +1455,34 @@ export default function AmaniaEventChatbot() {
 
             {/* ───────── PERTANYAAN CEPAT ───────── */}
             {showChips && (
-              <div className="shrink-0 border-t border-slate-200/70 bg-white px-4 pb-1 pt-3 dark:border-white/[0.06] dark:bg-[#0d0e22] sm:px-5">
+              <div className="shrink-0 border-t border-slate-200/70 bg-white px-4 pb-0.5 pt-2.5 dark:border-white/[0.06] dark:bg-[#0d0e22] sm:px-5">
                 {!compact && (
                   <p className="mb-2 flex items-center gap-1.5 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
                     <Sparkles size={10} className="text-amber-500 dark:text-amber-300" /> Mulai dengan pertanyaan populer
                   </p>
                 )}
-                {compact ? (
-                  <div className="scrollbar-hide flex gap-1.5 overflow-x-auto pb-1.5">
-                    {config.quick_chips.map((chip, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => handleSend(chip.query)}
-                        className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 text-[12px] font-medium text-slate-700 transition-colors hover:border-violet-300 hover:text-violet-700 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-200"
-                      >
-                        <span aria-hidden="true">{chip.icon}</span>
-                        <span>{chip.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-2 gap-1.5 pb-2">
-                    {config.quick_chips.map((chip, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => handleSend(chip.query)}
-                        title={chip.query}
-                        className="group/chip flex min-w-0 items-center gap-2 rounded-xl border border-slate-200/90 bg-white py-1.5 pl-1.5 pr-2.5 text-left text-[12px] font-medium text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all hover:-translate-y-px hover:border-violet-300 hover:shadow-[0_8px_20px_-12px_rgba(99,102,241,0.5)] active:translate-y-0 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-slate-200 dark:hover:border-violet-400/40"
-                      >
-                        <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-50 text-[14px] ring-1 ring-slate-200/70 dark:bg-white/[0.06] dark:ring-white/10">
-                          {chip.icon}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate">{chip.label}</span>
-                        <ArrowRight size={12} className="shrink-0 text-violet-500 opacity-0 transition-all group-hover/chip:translate-x-0.5 group-hover/chip:opacity-100 dark:text-violet-300" />
-                      </button>
-                    ))}
-                  </div>
-                )}
+                {/* Satu baris yang bisa digeser (roda mouse juga menggeser ke samping), agar sapaan di atasnya
+                    tetap punya ruang baca dan tidak terpotong oleh panel pertanyaan. */}
+                <div
+                  className="scrollbar-hide -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-2 [mask-image:linear-gradient(to_right,transparent,black_16px,black_calc(100%-28px),transparent)] sm:-mx-5 sm:px-5"
+                  onWheel={(e) => {
+                    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
+                  }}
+                >
+                  {config.quick_chips.map((chip, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => handleSend(chip.query)}
+                      title={chip.query}
+                      className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200/90 bg-white pl-1.5 pr-3.5 text-[12.5px] font-medium text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all hover:-translate-y-px hover:border-violet-300 hover:text-violet-700 hover:shadow-[0_8px_20px_-12px_rgba(99,102,241,0.5)] active:translate-y-0 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-slate-200 dark:hover:border-violet-400/40 dark:hover:text-violet-200"
+                    >
+                      <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-50 text-[13px] ring-1 ring-slate-200/70 dark:bg-white/[0.06] dark:ring-white/10">
+                        {chip.icon}
+                      </span>
+                      <span>{chip.label}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -1509,13 +1503,13 @@ export default function AmaniaEventChatbot() {
                       e.target.style.height = Math.min(e.target.scrollHeight, 110) + 'px';
                     }}
                     onKeyDown={handleKeyDown}
-                    placeholder="Tanya webinar, kursus, e-product, tiket…"
+                    placeholder="Tanya webinar, kursus, produk, tiket…"
                     aria-label="Tulis pesan"
                     aria-describedby={input.length >= INPUT_COUNTER_FROM ? 'amania-chatbot-counter' : undefined}
                     rows={1}
                     disabled={isLoading}
                     // 16px di HP mencegah iOS memperbesar layar saat input difokuskan
-                    className="block max-h-[110px] w-full resize-none bg-transparent px-3 py-[9px] text-[16px] leading-[1.45] text-slate-800 outline-none placeholder:text-slate-400 disabled:opacity-60 dark:!bg-transparent dark:text-slate-100 dark:placeholder:text-slate-500 sm:text-[13.5px] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                    className="block max-h-[110px] w-full resize-none bg-transparent px-3 py-[9px] text-[16px] leading-[1.45] text-slate-800 outline-none placeholder:truncate placeholder:text-slate-400 disabled:opacity-60 dark:!bg-transparent dark:text-slate-100 dark:placeholder:text-slate-500 sm:text-[13.5px] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                     style={{ height: '40px' }}
                   />
                 </div>
