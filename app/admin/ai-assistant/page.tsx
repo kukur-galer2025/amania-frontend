@@ -422,6 +422,10 @@ export default function AdminAiAssistantPage() {
   const [models, setModels] = useState<Record<string, string>>({});
   // Hasil Tes Koneksi terakhir per model (ok | quota | failed); model tanpa entri = belum dites
   const [modelStatus, setModelStatus] = useState<Record<string, { status: string }>>({});
+  // Pergantian model otomatis: urutan model yang dicoba + model yang sedang dilewati (mis. kuota habis)
+  const [modelChain, setModelChain] = useState<string[]>([]);
+  const [modelsDiscoveredAt, setModelsDiscoveredAt] = useState<string | null>(null);
+  const [modelUnavailable, setModelUnavailable] = useState<Record<string, { http_code: number; until: string }>>({});
   const [savingSettings, setSavingSettings] = useState(false);
   const [togglingStatus, setTogglingStatus] = useState(false);
 
@@ -433,6 +437,9 @@ export default function AdminAiAssistantPage() {
       setSettingsForm(json.data);
       setModels(json.models ?? {});
       setModelStatus(json.model_status ?? {});
+      setModelChain(Array.isArray(json.model_chain) ? json.model_chain : []);
+      setModelsDiscoveredAt(json.models_discovered_at ?? null);
+      setModelUnavailable(json.model_unavailable ?? {});
       setSettingsError(null);
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Gagal memuat pengaturan.';
@@ -1186,9 +1193,34 @@ export default function AdminAiAssistantPage() {
                   </p>
                 )}
                 <p className="text-[10px] text-slate-400 mt-1 leading-relaxed">
-                  Daftar diambil langsung dari Google, jadi model yang tampil belum tentu bisa dipakai akun Anda. Gunakan <b>Tes Koneksi</b> sebelum menyimpan.
+                  Daftar diambil langsung dari Google, jadi model yang tampil belum tentu bisa dipakai akun Anda. Tombol <b>Tes Koneksi</b> tetap tersedia bila ingin mengecek satu model sekarang juga.
                   {' '}Penanda: ✅ sudah teruji · ⏳ kuota habis (model sendiri mungkin sehat) · ❌ gagal · tanpa tanda = belum dites.
                 </p>
+                <div className="mt-2 rounded-xl border border-indigo-100 bg-indigo-50/60 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
+                  <p>
+                    <b className="text-indigo-700">Pergantian model otomatis aktif.</b> Jika kuota model pilihan habis, chatbot langsung beralih ke model lain yang masih tersedia,
+                    dan kembali ke model pilihan setelah kuota direset Google (± pukul 14.00–15.00 WIB). Sistem mencari dan mengetes sendiri semua model Gemini setiap hari
+                    pukul 16.00 WIB, jadi tidak perlu Tes Koneksi manual.
+                  </p>
+                  {modelsDiscoveredAt && (
+                    <p className="mt-1">
+                      Pencarian model terakhir:{' '}
+                      {new Date(modelsDiscoveredAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} WIB
+                      {' '}· {Object.values(modelStatus).filter((s) => s.status === 'ok' || s.status === 'quota').length} model siap jadi cadangan
+                    </p>
+                  )}
+                  {modelChain.length > 0 ? (
+                    <p className="mt-1">Urutan saat ini: <span className="font-mono text-slate-700">{modelChain.join(' → ')}</span></p>
+                  ) : (
+                    <p className="mt-1 text-amber-700">Semua model sedang habis kuota; sementara dijawab mesin lokal.</p>
+                  )}
+                  {Object.entries(modelUnavailable).map(([id, info]) => (
+                    <p key={id} className="mt-0.5 text-amber-700">
+                      ⏳ {id} dilewati ({info.http_code === 429 ? 'kuota habis' : 'tidak tersedia'}) sampai{' '}
+                      {new Date(info.until).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} WIB
+                    </p>
+                  ))}
+                </div>
               </div>
               <div>
                 <label className={labelCls}>Gaya Jawaban: {settingsForm.temperature.toFixed(1)}</label>
