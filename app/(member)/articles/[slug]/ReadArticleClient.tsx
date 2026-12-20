@@ -1,341 +1,212 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { motion, useScroll, useSpring } from 'framer-motion';
-import { 
- ArrowLeft, Calendar, User, 
- Share2, Bookmark, Facebook, Twitter, Link as LinkIcon, AlertCircle, ChevronRight, BookOpen
-} from 'lucide-react';
+import AdSlot from '@/app/components/ads/AdSlot';
+import { useParams } from 'next/navigation';
+import { ArrowLeft, Clock, FileQuestion, Link2 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { apiFetch } from '@/app/utils/api'; 
 
-// Helper untuk membersihkan encoding karakter
-const cleanHtml = (html: string) => {
- if (!html) return"";
- return html.replace(/&amp;nbsp;/g, ' ')
- .replace(/&nbsp;/g, ' ');
-};
+import { apiFetch } from '@/app/utils/api';
+import { LoadError } from '@/app/components/AuthGate';
+import ShareButton from '@/app/components/ui/ShareButton';
+import { ArticleCard, Cover, type ArticleLike } from '@/app/components/ui/cards';
+import { Breadcrumbs, ButtonLink, Container, EmptyState, Eyebrow, SectionHeader, Skeleton } from '@/app/components/ui/primitives';
+import { avatarFallback, avatarUrl, fmtDate, stripHtml } from '@/app/components/ui/format';
 
-export default function ReadArticleClient({ slug }: { slug: string }) {
- 
- const [article, setArticle] = useState<any>(null);
- const [popularArticles, setPopularArticles] = useState<any[]>([]);
- const [loading, setLoading] = useState(true);
- 
- const STORAGE_URL = process.env.NEXT_PUBLIC_STORAGE_URL || 'http://127.0.0.1:8000/storage';
+type Article = ArticleLike & { id: number; tags?: string[] | null; author?: { name?: string | null; avatar?: string | null } | null };
 
- const { scrollYProgress } = useScroll();
- const scaleX = useSpring(scrollYProgress, { stiffness: 100, damping: 30, restDelta: 0.001 });
+const slugify = (s: string) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, ' ').replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-').slice(0, 60);
 
- useEffect(() => {
- if (!slug) return;
+/** Bersihkan &nbsp; lalu beri id pada setiap <h2>/<h3> untuk daftar isi. */
+function prepare(html: string) {
+  const toc: { id: string; text: string; level: number }[] = [];
+  const used = new Set<string>();
+  const body = html
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/<h([23])([^>]*)>([\s\S]*?)<\/h\1>/gi, (_, lvl: string, attrs: string, inner: string) => {
+      const text = stripHtml(inner);
+      let id = slugify(text) || `bagian-${toc.length + 1}`;
+      while (used.has(id)) id += '-x';
+      used.add(id);
+      toc.push({ id, text, level: Number(lvl) });
+      return `<h${lvl}${attrs.replace(/\sid="[^"]*"/, '')} id="${id}">${inner}</h${lvl}>`;
+    });
+  return { body, toc };
+}
 
- const fetchData = async () => {
- try {
- // 🔥 Mengambil artikel utama dan daftar artikel lainnya secara bersamaan 🔥
- const [resArticle, resAll] = await Promise.all([
- apiFetch(`/articles/${slug}`),
- apiFetch('/articles')
- ]);
+export default function ReadArticleClient() {
+  const { slug } = useParams() as { slug: string };
+  const [article, setArticle] = useState<Article | null>(null);
+  const [others, setOthers] = useState<Article[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ok' | 'notfound' | 'error'>('loading');
+  const [reload, setReload] = useState(0);
+  const [progress, setProgress] = useState(0);
+  const [activeId, setActiveId] = useState<string | null>(null);
 
- const dataArticle = await resArticle.json();
- const dataAll = await resAll.json();
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [rA, rAll] = await Promise.all([apiFetch(`/articles/${slug}`), apiFetch('/articles')]);
+        const jA = await rA.json().catch(() => null);
+        if (cancelled) return;
+        if (rA.ok && jA?.success) { setArticle(jA.data); setStatus('ok'); }
+        else { setStatus(rA.status === 404 || jA?.success === false ? 'notfound' : 'error'); return; }
+        const jAll = await rAll.json().catch(() => null);
+        if (!cancelled && jAll?.success) {
+          const list: Article[] = Array.isArray(jAll.data) ? jAll.data : jAll.data?.data || [];
+          setOthers(list.filter((a) => a.slug !== slug).slice(0, 3));
+        }
+      } catch {
+        if (!cancelled) setStatus('error');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [slug, reload]);
 
- if (dataArticle.success) {
- setArticle(dataArticle.data);
- } else {
- setArticle(null);
- }
+  const prepared = useMemo(() => prepare(article?.content || ''), [article]);
 
- if (dataAll.success) {
- // Filter artikel yang sedang dibaca agar tidak muncul di sidebar, ambil 3 teratas
- const others = dataAll.data
- .filter((a: any) => a.slug !== slug)
- .slice(0, 3);
- setPopularArticles(others);
- }
+  // Progres baca + bagian aktif di daftar isi.
+  useEffect(() => {
+    if (status !== 'ok') return;
+    const body = document.getElementById('isi-artikel');
+    const onScroll = () => {
+      if (!body) return;
+      const r = body.getBoundingClientRect();
+      const total = r.height - window.innerHeight * 0.6;
+      setProgress(Math.min(1, Math.max(0, -r.top / Math.max(total, 1))));
+      let current: string | null = null;
+      for (const h of prepared.toc) {
+        const el = document.getElementById(h.id);
+        if (el && el.getBoundingClientRect().top < 160) current = h.id;
+      }
+      setActiveId(current);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [status, prepared]);
 
- } catch (error) {
- toast.error("Gagal memuat artikel");
- } finally {
- setLoading(false);
- }
- };
- 
- fetchData();
- }, [slug]);
+  const copyLink = async () => {
+    try { await navigator.clipboard.writeText(window.location.href); toast.success('Tautan disalin.'); } catch { toast.error('Gagal menyalin tautan.'); }
+  };
 
- const formatDate = (dateString: string) => {
- const options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
- return new Intl.DateTimeFormat('id-ID', options).format(new Date(dateString));
- };
+  if (status === 'loading') {
+    return (
+      <Container size="narrow" className="py-12">
+        <Skeleton className="h-4 w-40" /><Skeleton className="mt-8 h-12 w-full" /><Skeleton className="mt-3 h-12 w-3/4" />
+        <Skeleton className="mt-10 aspect-[16/9] w-full rounded-2xl" />
+        <div className="mt-10 space-y-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-4 w-full" />)}</div>
+      </Container>
+    );
+  }
+  if (status === 'error') return <Container className="py-16"><LoadError title="Artikel belum bisa dimuat" onRetry={() => { setStatus('loading'); setReload((n) => n + 1); }} /></Container>;
+  if (status === 'notfound' || !article) {
+    return <Container className="py-16"><EmptyState icon={FileQuestion} title="Artikel tidak ditemukan" description="Artikel ini mungkin sudah dihapus atau tautannya salah." action={<ButtonLink href="/articles">Kembali ke artikel</ButtonLink>} /></Container>;
+  }
 
- const handleShare = async () => {
- const shareUrl = window.location.href;
- const shareData = {
- title: article?.title || 'Artikel Amania',
- text: `Baca artikel menarik ini: ${article?.title || ''}`,
- url: shareUrl,
- };
+  const author = article.author?.name || 'Redaksi Amania';
+  const minutes = article.read_time || Math.max(1, Math.round(stripHtml(article.content).split(/\s+/).length / 200));
 
- if (navigator.share) {
- try {
- await navigator.share(shareData);
- } catch (error) {
- console.log('Membagikan dibatalkan');
- }
- } else {
- navigator.clipboard.writeText(shareUrl);
- toast.success("Tautan artikel berhasil disalin!");
- }
- };
+  return (
+    <>
+      {/* progres baca */}
+      <div className="fixed inset-x-0 top-[var(--header-h)] z-40 h-0.5 bg-transparent" aria-hidden>
+        <div className="h-full origin-left bg-accent transition-transform duration-150" style={{ transform: `scaleX(${progress})` }} />
+      </div>
 
- if (loading) return (
- <div className="min-h-screen bg-white dark:bg-[#111827] flex flex-col items-center justify-center gap-4 w-full">
- <div className="w-10 h-10 border-4 border-slate-200 dark:border-slate-700/50 border-t-slate-800 rounded-full animate-spin"></div>
- <p className="text-slate-500 dark:text-slate-400 font-medium text-sm">Memuat artikel...</p>
- </div>
- );
+      <article>
+        <header className="border-b border-line">
+          <Container size="narrow" className="pt-8 pb-10 md:pt-12">
+            <Breadcrumbs items={[{ label: 'Artikel', href: '/articles' }, { label: article.category?.name || 'Umum' }]} />
+            <Eyebrow className="mt-10">{article.category?.name || 'Artikel'}</Eyebrow>
+            <h1 className="mt-5 font-serif text-[2.1rem] font-semibold leading-[1.1] text-ink text-balance md:text-[3.1rem]">{article.title}</h1>
+            <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <img src={avatarUrl(article.author)} onError={avatarFallback(author)} alt="" className="h-11 w-11 rounded-full object-cover ring-1 ring-line" />
+                <div className="text-[14px] leading-tight">
+                  <p className="font-semibold text-ink">{author}</p>
+                  <p className="mt-1 flex items-center gap-2 text-ink-3">
+                    {fmtDate(article.created_at, { day: 'numeric', month: 'long', year: 'numeric' })}
+                    <span aria-hidden>·</span>
+                    <span className="inline-flex items-center gap-1"><Clock size={13} />{minutes} menit baca</span>
+                  </p>
+                </div>
+              </div>
+              <ShareButton title={article.title} path={`/articles/${slug}`} />
+            </div>
+          </Container>
+        </header>
 
- if (!article) return (
- <div className="min-h-screen flex items-center justify-center text-center bg-slate-50 dark:bg-[#111827] p-4 w-full">
- <div className="max-w-md w-full bg-white dark:bg-[#111827] p-8 md:p-10 border border-slate-200 dark:border-slate-700/50 rounded-2xl shadow-sm dark:shadow-black/10">
- <AlertCircle size={48} className="mx-auto text-red-600 mb-4"/>
- <h1 className="text-lg md:text-xl font-bold text-slate-900 dark:text-white mb-2">Artikel Tidak Ditemukan</h1>
- <p className="text-slate-500 dark:text-slate-400 mb-6 text-sm">Artikel yang Anda cari mungkin telah dihapus atau URL tidak valid.</p>
- <Link href="/articles" className="inline-flex items-center gap-2 px-6 py-2.5 bg-slate-900 text-white font-medium text-sm rounded-xl hover:bg-slate-800">
- <ArrowLeft size={16} /> Kembali ke Beranda
- </Link>
- </div>
- </div>
- );
+        {article.image && (
+          <Container className="mt-10 max-w-5xl">
+            <Cover src={article.image} title={article.title} label={article.category?.name || 'Artikel'} ratio="aspect-[16/9]" className="rounded-2xl" titleSize="lg" priority />
+          </Container>
+        )}
 
- return (
- <div className="bg-white dark:bg-[#111827] min-h-screen font-sans selection:bg-indigo-100 dark:selection:bg-indigo-900 selection:text-indigo-900 dark:selection:text-indigo-100 overflow-x-hidden w-full">
- <motion.div className="fixed top-0 left-0 right-0 h-1 md:h-1.5 bg-blue-600 z-[100] origin-left" style={{ scaleX }} />
+        <Container className="grid gap-10 py-12 lg:grid-cols-[1fr_minmax(0,42rem)_1fr] lg:gap-12 md:py-16">
+          {/* daftar isi */}
+          <aside className="hidden lg:block">
+            {prepared.toc.length > 1 && (
+              <nav aria-label="Daftar isi" className="sticky top-[calc(var(--header-h)+2rem)] ml-auto max-w-[15rem]">
+                <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-ink-3">Daftar isi</p>
+                <ol className="mt-4 space-y-1 border-l border-line">
+                  {prepared.toc.map((h) => (
+                    <li key={h.id}>
+                      <a href={`#${h.id}`} className={`-ml-px block border-l-2 py-1.5 ${h.level === 3 ? 'pl-7' : 'pl-4'} text-[13.5px] leading-snug transition-colors ${activeId === h.id ? 'border-accent font-medium text-ink' : 'border-transparent text-ink-3 hover:text-ink'}`}>{h.text}</a>
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+            )}
+          </aside>
 
- <nav className="border-b border-slate-200 dark:border-slate-700/50 bg-white dark:bg-[#111827] sticky top-0 z-20 w-full">
- <div className="max-w-6xl mx-auto px-4 md:px-8 h-14 md:h-16 flex items-center justify-between w-full min-w-0">
- <Link href="/articles" className="flex items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-blue-600 font-medium text-xs md:text-sm shrink-0">
- <ArrowLeft size={18} /> <span className="hidden sm:inline">Kembali</span>
- </Link>
- <div className="flex items-center gap-3 md:gap-4 shrink-0">
- <button onClick={handleShare} className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white dark:text-white p-2 hover:bg-slate-50 dark:hover:bg-slate-700/50 rounded-full"><Share2 size={18} className="md:w-5 md:h-5"/></button>
- <button className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white dark:text-white p-2 hover:bg-slate-50 dark:hover:bg-slate-700/50 rounded-full"><Bookmark size={18} className="md:w-5 md:h-5"/></button>
- </div>
- </div>
- </nav>
+          <div className="min-w-0">
+            {prepared.toc.length > 1 && (
+              <details className="mb-10 rounded-xl border border-line bg-surface px-5 py-4 lg:hidden">
+                <summary className="cursor-pointer text-sm font-semibold text-ink">Daftar isi ({prepared.toc.length} bagian)</summary>
+                <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-[14px] text-ink-2 marker:text-accent">
+                  {prepared.toc.map((h) => <li key={h.id}><a href={`#${h.id}`} className="hover:text-ink">{h.text}</a></li>)}
+                </ol>
+              </details>
+            )}
 
- <div className="max-w-6xl mx-auto px-4 md:px-6 lg:px-8 py-6 md:py-8 lg:py-12 flex flex-col lg:flex-row gap-10 lg:gap-16 w-full min-w-0">
- 
- {/* KOLOM KIRI: ARTIKEL UTAMA */}
- <main className="w-full lg:w-[70%] min-w-0">
- 
- <div className="flex items-center flex-wrap gap-1.5 md:gap-2 text-[10px] md:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-4 md:mb-6 w-full">
- <Link href="/beranda" className="hover:text-blue-600">Amania</Link>
- <ChevronRight size={12} className="md:w-3.5 md:h-3.5"/>
- <Link href="/articles" className="hover:text-blue-600">News</Link>
- <ChevronRight size={12} className="md:w-3.5 md:h-3.5"/>
- <span className="text-red-600">{article.category?.name || 'Umum'}</span>
- </div>
+            <div id="isi-artikel" className="prose-amn [&_h2]:scroll-mt-[calc(var(--header-h)+1.5rem)] [&_h3]:scroll-mt-[calc(var(--header-h)+1.5rem)]" dangerouslySetInnerHTML={{ __html: prepared.body }} />
 
- <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-[42px] font-black text-slate-900 dark:text-white leading-[1.25] tracking-tight mb-5 md:mb-6 break-words w-full">
- {article.title}
- </h1>
+            {!!article.tags?.length && (
+              <div className="mt-12 flex flex-wrap gap-2 border-t border-line pt-8">
+                {article.tags.map((t) => <span key={t} className="rounded-full border border-line bg-surface px-3 py-1.5 text-[13px] text-ink-2">#{t}</span>)}
+              </div>
+            )}
 
- <div className="flex flex-col sm:flex-row sm:items-center justify-between border-y border-slate-200 dark:border-slate-700/50 py-4 mb-6 md:mb-8 gap-4 w-full min-w-0">
- <div className="flex items-center gap-3 md:gap-4 min-w-0">
- <div className="w-10 h-10 md:w-12 md:h-12 rounded-full overflow-hidden bg-slate-100 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-700/50 shrink-0">
- {article.author?.avatar ? (
- <img src={`${STORAGE_URL}/${article.author.avatar}`} alt={article.author.name} className="w-full h-full object-cover"/>
- ) : (
- <div className="w-full h-full flex items-center justify-center"><User size={20} className="text-slate-400 dark:text-slate-400"/></div>
- )}
- </div>
- <div className="min-w-0">
- <p className="text-xs md:text-sm font-bold text-slate-900 dark:text-white flex items-center flex-wrap gap-1.5 truncate">
- {article.author?.name || 'Tim Redaksi Amania'}
- {article.author?.role === 'superadmin' && (
- <span className="bg-indigo-100 text-indigo-700 dark:text-indigo-400 px-1.5 py-0.5 rounded-[4px] text-[8px] md:text-[9px] uppercase tracking-wider shrink-0">Admin</span>
- )}
- {article.author?.role === 'organizer' && (
- <span className="bg-emerald-100 text-emerald-700 dark:text-emerald-400 px-1.5 py-0.5 rounded-[4px] text-[8px] md:text-[9px] uppercase tracking-wider shrink-0">Organizer</span>
- )}
- {article.author?.role === 'creator' && (
- <span className="bg-purple-100 text-purple-700 dark:text-purple-400 px-1.5 py-0.5 rounded-[4px] text-[8px] md:text-[9px] uppercase tracking-wider shrink-0">Kreator</span>
- )}
- </p>
- <p className="text-[10px] md:text-xs text-slate-500 dark:text-slate-400 font-medium flex items-center flex-wrap gap-1.5 mt-0.5 w-full">
- {formatDate(article.created_at)} <span className="hidden sm:inline mx-1">•</span> <span className="sm:hidden">|</span> {article.read_time || 5} menit baca
- </p>
- </div>
- </div>
+            <AdSlot slot="artikel_baca" className="mt-12 border-t border-line pt-8" />
 
- <div className="flex items-center gap-2 shrink-0">
- <button onClick={handleShare} className="w-8 h-8 md:w-9 md:h-9 flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-700/50 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-600"><LinkIcon size={14} className="md:w-4 md:h-4"/></button>
- <button className="w-8 h-8 md:w-9 md:h-9 flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-700/50 text-slate-600 dark:text-slate-400 hover:bg-[#1877F2] hover:text-white"><Facebook size={14} className="md:w-4 md:h-4"/></button>
- <button className="w-8 h-8 md:w-9 md:h-9 flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-700/50 text-slate-600 dark:text-slate-400 hover:bg-[#1DA1F2] hover:text-white"><Twitter size={14} className="md:w-4 md:h-4"/></button>
- </div>
- </div>
+            <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-sunken px-6 py-5">
+              <p className="text-[15px] text-ink-2">Bermanfaat? Bagikan ke rekan Anda.</p>
+              <div className="flex gap-2">
+                <button type="button" onClick={copyLink} className="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-medium text-ink hover:border-line-strong"><Link2 size={15} />Salin tautan</button>
+                <ShareButton title={article.title} path={`/articles/${slug}`} />
+              </div>
+            </div>
 
- <figure className="mb-8 md:mb-10 w-full min-w-0">
- <div className="w-full aspect-video bg-slate-100 dark:bg-slate-700/50 overflow-hidden relative border border-slate-200 dark:border-slate-700/50 rounded-xl">
- {article.image ? (
- <img 
- src={`${STORAGE_URL}/${article.image}`} 
- alt={article.title} 
- className="w-full h-full object-cover"
- />
- ) : (
- <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 dark:text-slate-400">
- <BookOpen size={40} className="md:w-12 md:h-12" strokeWidth={1} />
- </div>
- )}
- </div>
- <figcaption className="text-[10px] md:text-xs text-slate-500 dark:text-slate-400 mt-2 md:mt-3 text-left italic border-l-2 border-slate-300 dark:border-slate-600 pl-2 md:pl-3 break-words w-full">
- Ilustrasi: {article.title} (Sumber: Dok. Amania)
- </figcaption>
- </figure>
+            <Link href="/articles" className="mt-10 inline-flex items-center gap-2 text-sm font-medium text-ink-2 hover:text-ink"><ArrowLeft size={16} />Semua artikel</Link>
+          </div>
+          <div className="hidden lg:block">
+            <AdSlot slot="artikel_samping" className="sticky top-[calc(var(--header-h)+1.5rem)]" />
+          </div>
+        </Container>
+      </article>
 
- <article 
- className="prose-news break-words w-full min-w-0"
- dangerouslySetInnerHTML={{ __html: cleanHtml(article.content) }}
- />
-
- {article.tags && article.tags.length > 0 && (
- <div className="mt-10 md:mt-12 pt-6 md:pt-8 border-t border-slate-200 dark:border-slate-700/50 w-full min-w-0">
- <span className="text-[10px] md:text-xs font-bold uppercase text-slate-500 dark:text-slate-400 tracking-wider block mb-3">Tag Terkait:</span>
- <div className="flex flex-wrap gap-2">
- {article.tags.map((tag: string, i: number) => (
- <span key={i} className="px-2.5 py-1 md:px-3 md:py-1.5 bg-slate-100 dark:bg-slate-700/50 text-slate-600 dark:text-slate-400 text-[10px] md:text-xs font-bold rounded-md hover:bg-slate-200 dark:hover:bg-slate-600 cursor-pointer">
- {tag}
- </span>
- ))}
- </div>
- </div>
- )}
-
- </main>
-
- {/* KOLOM KANAN: SIDEBAR */}
- <aside className="w-full lg:w-[30%] border-t border-slate-200 dark:border-slate-700/50 lg:border-t-0 pt-8 lg:pt-0 min-w-0">
- <div className="lg:sticky lg:top-24 w-full min-w-0">
- 
- <div className="mb-10 w-full min-w-0">
- <h3 className="text-base md:text-lg font-black text-slate-900 dark:text-white border-b-2 border-slate-900 dark:border-slate-600 pb-2 mb-5 md:mb-6 inline-block w-full">
- Terpopuler
- </h3>
- 
- <div className="space-y-5 md:space-y-6 w-full min-w-0">
- {/* 🔥 LOOPING ARTIKEL POPULER DARI DATABASE 🔥 */}
- {popularArticles.length > 0 ? (
- popularArticles.map((popArt, idx) => (
- <React.Fragment key={popArt.id}>
- <Link href={`/articles/${popArt.slug}`} className="group block w-full min-w-0">
- <span className="text-[10px] md:text-xs font-bold text-red-600 mb-1 block truncate">
- {popArt.category?.name || 'Umum'}
- </span>
- <h4 className="text-xs md:text-sm font-bold text-slate-800 dark:text-slate-200 leading-snug group-hover:text-blue-600 line-clamp-2 break-words">
- {popArt.title}
- </h4>
- <span className="text-[9px] md:text-[10px] text-slate-500 dark:text-slate-400 mt-1.5 md:mt-2 block">
- {new Date(popArt.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
- </span>
- </Link>
- {idx < popularArticles.length - 1 && <hr className="border-slate-100 dark:border-slate-700/50"/>}
- </React.Fragment>
- ))
- ) : (
- <p className="text-xs text-slate-500 dark:text-slate-400 italic">Belum ada artikel lain saat ini.</p>
- )}
- </div>
- </div>
-
- <div className="bg-slate-900 p-5 md:p-6 text-white text-center rounded-xl md:rounded-2xl shadow-lg dark:shadow-black/20 relative overflow-hidden group w-full shrink-0">
- <div className="absolute inset-0 bg-blue-600 opacity-0 group-hover:opacity-10 transition-opacity duration-500"></div>
- <img src="/logo-amania.webp" alt="Amania" className="mx-auto mb-3 md:mb-4 h-10 md:h-12 w-auto object-contain brightness-0 invert relative z-10"/>
- <h5 className="text-base md:text-lg font-bold mb-1.5 md:mb-2 relative z-10 break-words">Tingkatkan Skillmu</h5>
- <p className="text-xs md:text-sm text-slate-400 dark:text-slate-400 mb-5 md:mb-6 leading-relaxed px-2 md:px-0 relative z-10 break-words">Akses ratusan kelas premium dan bootcamp eksklusif bersama Amania.</p>
- <Link href="/events" className="block w-full py-2.5 md:py-3 bg-blue-600 text-white text-[10px] md:text-xs font-bold uppercase tracking-wider hover:bg-blue-500 dark:bg-blue-600 dark:hover:bg-blue-500 rounded-lg md:rounded-xl shadow-sm dark:shadow-black/10 relative z-10">
- Lihat Katalog Kelas
- </Link>
- </div>
-
- </div>
- </aside>
-
- </div>
-
- <style jsx global>{`
- .prose-news { 
- font-family: 'Inter', system-ui, sans-serif; 
- font-size: 1rem; 
- line-height: 1.7; 
- color: #334155; /* dark handled by globals */ 
- width: 100%;
- word-break: normal;
- overflow-wrap: break-word;
- white-space: normal;
- overflow-x: hidden;
- }
- @media (min-width: 768px) {
- .prose-news { font-size: 1.125rem; line-height: 1.8; } 
- }
- .prose-news p { margin-bottom: 1.25rem; }
- .prose-news h2 { 
- font-size: 1.5rem; 
- font-weight: 800; 
- color: #0f172a; 
- margin-top: 2.5rem; 
- margin-bottom: 1rem; 
- line-height: 1.3;
- }
- @media (min-width: 768px) {
- .prose-news h2 { font-size: 1.75rem; margin-top: 3rem; }
- }
- .prose-news h3 { 
- font-size: 1.25rem; 
- font-weight: 700; 
- color: #0f172a; 
- margin-top: 2rem; 
- margin-bottom: 1rem; 
- }
- @media (min-width: 768px) {
- .prose-news h3 { font-size: 1.5rem; }
- }
- .prose-news blockquote { 
- font-size: 1.125rem; 
- font-style: italic; 
- color: #0f172a; 
- border-left: 3px solid #ef4444; 
- padding-left: 1rem; 
- margin: 2rem 0; 
- background: #f8fafc;
- padding-top: 1rem; padding-bottom: 1rem;
- border-radius: 0 0.5rem 0.5rem 0;
- }
- @media (min-width: 768px) {
- .prose-news blockquote { font-size: 1.25rem; background: transparent; padding-top: 0; padding-bottom: 0; border-left-width: 4px; padding-left: 1.5rem; margin: 2.5rem 0;}
- }
- .prose-news img, .prose-news iframe, .prose-news video { 
- margin: 2rem 0; 
- max-width: 100%; 
- border: 1px solid #e2e8f0;
- border-radius: 0.5rem;
- height: auto;
- }
- .prose-news ul, .prose-news ol { 
- margin-bottom: 1.25rem; 
- padding-left: 1.25rem; 
- }
- .prose-news li { margin-bottom: 0.5rem; }
- .prose-news strong { color: #0f172a; font-weight: 700; }
- .prose-news a { color: #2563eb; text-decoration: underline; text-underline-offset: 4px; font-weight: 500; word-break: break-all; }
- .dark .prose-news { color: #cbd5e1; }
- .dark .prose-news h2, .dark .prose-news h3, .dark .prose-news strong { color: #f8fafc; }
- .dark .prose-news blockquote { color: #f8fafc; background: #1e293b; border-left-color: #ef4444; }
- `}</style>
- </div>
- );
+      {others.length > 0 && (
+        <section className="border-t border-line bg-surface py-16">
+          <Container>
+            <SectionHeader eyebrow="Baca juga" title="Artikel lainnya" href="/articles" />
+            <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">{others.map((a) => <ArticleCard key={a.id} article={a} />)}</div>
+          </Container>
+        </section>
+      )}
+    </>
+  );
 }

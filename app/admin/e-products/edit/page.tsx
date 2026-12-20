@@ -1,13 +1,11 @@
 "use client";
 
 import React, { useEffect, useState, useRef } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  Save, ArrowLeft, Image as ImageIcon, Loader2, 
-  Settings, BookOpen, FileText, Video, Trash2, 
-  AlertTriangle, CheckCircle2, Layers, Link as LinkIcon, UploadCloud, X
+import {
+  Save, Image as ImageIcon, Loader2, Settings, BookOpen, FileText, Trash2, AlertTriangle, Layers, Link as LinkIcon, UploadCloud
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiFetch } from '@/app/utils/api'; 
@@ -20,7 +18,6 @@ const ReactQuill = dynamic(() => import('react-quill-new'), {
 import 'react-quill-new/dist/quill.snow.css';
 
 export default function EditEProductClient() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const productId = searchParams.get('id');
 
@@ -85,7 +82,7 @@ export default function EditEProductClient() {
         // Load Materials
         setMaterials(prod.materials || []);
       }
-    } catch (error) {
+    } catch {
       toast.error("Gagal sinkronisasi data produk");
     } finally {
       setFetching(false);
@@ -94,6 +91,8 @@ export default function EditEProductClient() {
 
   useEffect(() => {
     fetchData();
+  // Sengaja hanya dijalankan saat dependensi di bawah berubah (muat data awal); fungsi di dalamnya dibuat ulang tiap render sehingga tidak dijadikan dependency.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productId]);
 
   const handleCoverChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -155,7 +154,7 @@ export default function EditEProductClient() {
       } else {
         toast.error(json.message || "Gagal menyimpan", { id: loadToast });
       }
-    } catch (error) {
+    } catch {
       toast.error("Terjadi kesalahan sistem", { id: loadToast });
     } finally {
       setSaving(false);
@@ -198,7 +197,7 @@ export default function EditEProductClient() {
       } else {
         toast.error(json.message || "Gagal mengunggah materi.", { id: loadToast });
       }
-    } catch (error) {
+    } catch {
       toast.error("Gagal koneksi atau file terlalu besar.", { id: loadToast });
     } finally {
       setIsUploadingMat(false);
@@ -216,7 +215,7 @@ export default function EditEProductClient() {
       } else {
         toast.error("Gagal menghapus materi.");
       }
-    } catch (error) {
+    } catch {
       toast.error("Terjadi kesalahan.");
     } finally {
       setIsDeleting(false);
@@ -246,7 +245,7 @@ export default function EditEProductClient() {
               <p className="text-sm text-slate-500 mb-6">File atau tautan ini akan dihapus secara permanen dan tidak dapat dipulihkan.</p>
               <div className="flex gap-3">
                 <button onClick={() => setDeleteModal({ isOpen: false, id: null })} disabled={isDeleting} className="flex-1 py-3 bg-slate-100 text-slate-700 font-bold rounded-xl hover:bg-slate-200 transition-colors">Batal</button>
-                <button onClick={confirmDeleteMat} disabled={isDeleting} className="flex-1 py-3 bg-rose-600 text-white font-bold rounded-xl hover:bg-rose-700 transition-all flex justify-center items-center gap-2 shadow-lg shadow-rose-200">
+                <button onClick={confirmDeleteMat} disabled={isDeleting} className="flex-1 py-3 bg-rose-600 text-white font-bold rounded-xl hover:bg-rose-700 transition-all flex justify-center items-center gap-2 shadow-lg shadow-slate-900/5">
                   {isDeleting ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} Hapus
                 </button>
               </div>
@@ -263,9 +262,9 @@ export default function EditEProductClient() {
             <span className="mx-1">/</span>
             <span className="text-slate-900 font-medium">Edit Produk</span>
           </div>
-          <h1 className="text-xl md:text-2xl font-black text-slate-900">{title || 'Memuat...'}</h1>
+          <h1 className="text-xl md:text-2xl font-bold text-slate-900">{title || 'Memuat...'}</h1>
         </div>
-        <button onClick={() => handleSaveProduct()} disabled={saving} className="w-full md:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-bold hover:bg-indigo-700 disabled:opacity-70 transition-all shadow-md shadow-indigo-200">
+        <button onClick={() => handleSaveProduct()} disabled={saving} className="w-full md:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-bold hover:bg-indigo-700 disabled:opacity-70 transition-all shadow-md shadow-slate-900/5">
           {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Simpan Profil Produk
         </button>
       </div>
@@ -294,26 +293,26 @@ export default function EditEProductClient() {
             <div className="lg:col-span-2 space-y-6">
               <div className="bg-white p-6 md:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-5">
                 <div>
-                  <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Judul Produk <span className="text-rose-500">*</span></label>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Judul Produk <span className="text-rose-500">*</span></label>
                   <input type="text" value={title || ''} onChange={(e) => setTitle(e.target.value)} required className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all shadow-inner" />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   <div>
-                    <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Kategori <span className="text-rose-500">*</span></label>
+                    <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Kategori <span className="text-rose-500">*</span></label>
                     <select value={categoryId || ''} onChange={(e) => setCategoryId(e.target.value)} required className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all shadow-inner appearance-none cursor-pointer">
                       <option value="" disabled>Pilih Kategori</option>
                       {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Harga (Rp) <span className="text-rose-500">*</span></label>
+                    <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Harga (Rp) <span className="text-rose-500">*</span></label>
                     <input type="number" min="0" value={price !== null ? price : ''} onChange={(e) => setPrice(e.target.value)} required placeholder="0 untuk Gratis" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all shadow-inner" />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Deskripsi / Sales Copy <span className="text-rose-500">*</span></label>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Deskripsi / Sales Copy <span className="text-rose-500">*</span></label>
                   <div className="bg-white rounded-xl overflow-hidden border border-slate-200 focus-within:ring-2 focus-within:ring-indigo-500/20 shadow-sm transition-all">
                     <ReactQuill theme="snow" value={description || ''} onChange={setDescription} className="min-h-[200px]" />
                   </div>
@@ -356,7 +355,7 @@ export default function EditEProductClient() {
             
             {/* Form Tambah Materi */}
             <div className="bg-white p-5 md:p-6 rounded-2xl border border-slate-200 shadow-sm h-fit">
-              <h3 className="text-sm md:text-base font-black text-slate-900 mb-4 border-b border-slate-100 pb-3 flex items-center gap-2">
+              <h3 className="text-sm md:text-base font-bold text-slate-900 mb-4 border-b border-slate-100 pb-3 flex items-center gap-2">
                 <Layers size={18} className="text-indigo-500" /> Tambah Materi Baru
               </h3>
               
@@ -369,12 +368,12 @@ export default function EditEProductClient() {
 
               <form onSubmit={handleAddMaterial} className="space-y-4">
                 <div>
-                  <label className="text-[11px] font-black text-slate-500 mb-1.5 flex items-center gap-1.5"><FileText size={12} className="text-slate-400" /> Judul Materi</label>
+                  <label className="text-[11px] font-bold text-slate-500 mb-1.5 flex items-center gap-1.5"><FileText size={12} className="text-slate-400" /> Judul Materi</label>
                   <input type="text" value={matTitle || ''} onChange={(e) => setMatTitle(e.target.value)} placeholder="Contoh: Source Code Aplikasi" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-semibold focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none" required />
                 </div>
                 
                 <div>
-                  <label className="text-[11px] font-black text-slate-500 mb-1.5 flex items-center gap-1.5"><Settings size={12} className="text-slate-400" /> Tipe Materi</label>
+                  <label className="text-[11px] font-bold text-slate-500 mb-1.5 flex items-center gap-1.5"><Settings size={12} className="text-slate-400" /> Tipe Materi</label>
                   <div className="flex p-0.5 bg-slate-100 rounded-lg border border-slate-200">
                      <button type="button" onClick={() => setMatType('file')} className={`flex-1 py-1.5 text-xs font-bold rounded-md transition-all flex justify-center items-center gap-1.5 ${matType === 'file' ? 'bg-white shadow-sm border border-slate-200 text-indigo-700' : 'text-slate-500'}`}><UploadCloud size={14}/> Upload File</button>
                      <button type="button" onClick={() => setMatType('link')} className={`flex-1 py-1.5 text-xs font-bold rounded-md transition-all flex justify-center items-center gap-1.5 ${matType === 'link' ? 'bg-white shadow-sm border border-slate-200 text-indigo-700' : 'text-slate-500'}`}><LinkIcon size={14}/> G-Drive / Web</button>
@@ -382,7 +381,7 @@ export default function EditEProductClient() {
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-black text-slate-500 mb-1.5 flex items-center gap-1.5">
+                  <label className="text-[11px] font-bold text-slate-500 mb-1.5 flex items-center gap-1.5">
                     {matType === 'file' ? 'Pilih File (Maks 50MB)' : 'Masukkan Tautan URL'}
                   </label>
                   {matType === 'file' ? (
@@ -401,7 +400,7 @@ export default function EditEProductClient() {
             {/* List Materi */}
             <div className="lg:col-span-2">
                <div className="bg-white p-5 md:p-6 rounded-2xl border border-slate-200 shadow-sm min-h-[400px]">
-                 <h4 className="text-sm font-black text-slate-900 border-b border-slate-100 pb-3 mb-4 flex justify-between items-center">
+                 <h4 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 mb-4 flex justify-between items-center">
                    Daftar Materi <span className="bg-slate-100 text-slate-600 px-3 py-1 rounded-md text-[10px] border border-slate-200">{materials.length} File</span>
                  </h4>
                  
@@ -413,7 +412,7 @@ export default function EditEProductClient() {
                    </div>
                  ) : (
                    <div className="grid gap-3 md:gap-4">
-                     {materials.map((m, i) => (
+                     {materials.map((m) => (
                        <div key={m.id} className="bg-white p-4 rounded-xl border border-slate-200 flex items-center justify-between group hover:border-indigo-200 transition-all shadow-sm hover:shadow-md">
                          <div className="flex items-center gap-4 overflow-hidden pr-3">
                              <div className={`w-12 h-12 rounded-xl flex items-center justify-center border shrink-0 ${m.type === 'link' ? 'bg-sky-50 border-sky-100 text-sky-600' : 'bg-rose-50 border-rose-100 text-rose-600'}`}>

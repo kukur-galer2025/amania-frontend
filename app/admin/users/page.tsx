@@ -76,7 +76,7 @@ export default function AdminUsersPage() {
       } else {
         toast.error(json.message || "Gagal mengambil data pengguna.");
       }
-    } catch (error) {
+    } catch {
       toast.error("Terjadi kesalahan koneksi dengan server.");
     } finally {
       setLoading(false);
@@ -125,7 +125,7 @@ export default function AdminUsersPage() {
       } else {
         toast.error(json.message || "Gagal menghapus akun", { id: loadToast });
       }
-    } catch (error) {
+    } catch {
       toast.error("Kesalahan sistem.", { id: loadToast });
     }
   };
@@ -160,7 +160,7 @@ export default function AdminUsersPage() {
       } else {
         toast.error(json.message || "Gagal mereset sandi", { id: loadToast });
       }
-    } catch (error) {
+    } catch {
       toast.error('Terjadi kesalahan koneksi.', { id: loadToast });
     } finally {
       setIsResetting(false);
@@ -216,7 +216,7 @@ export default function AdminUsersPage() {
       } else {
         toast.error(json.message || "Gagal membuat akun", { id: loadToast });
       }
-    } catch (error) {
+    } catch {
       toast.error('Terjadi kesalahan koneksi.', { id: loadToast });
     } finally {
       setIsAdding(false);
@@ -275,7 +275,7 @@ export default function AdminUsersPage() {
       } else {
         toast.error(json.message || "Gagal memperbarui data", { id: loadToast });
       }
-    } catch (error) {
+    } catch {
       toast.error('Terjadi kesalahan koneksi.', { id: loadToast });
     } finally {
       setIsUpdating(false);
@@ -315,7 +315,7 @@ export default function AdminUsersPage() {
           <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight break-words w-full">Kelola Pengguna Sistem</h1>
           <p className="mt-1 text-xs md:text-sm text-slate-500 break-words w-full">Atur hak akses platform untuk Organizer dan Member.</p>
         </div>
-        <button onClick={() => setIsAddModalOpen(true)} className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-600 text-white text-sm font-bold rounded-xl hover:bg-indigo-700 shadow-sm shadow-indigo-200 transition-colors shrink-0 w-full sm:w-auto">
+        <button onClick={() => setIsAddModalOpen(true)} className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-600 text-white text-sm font-bold rounded-xl hover:bg-indigo-700 shadow-sm shadow-slate-900/5 transition-colors shrink-0 w-full sm:w-auto">
            <UserPlus size={16} className="shrink-0" /> <span className="truncate">Tambah Akun</span>
         </button>
       </div>
@@ -341,10 +341,10 @@ export default function AdminUsersPage() {
           <table className="min-w-full divide-y divide-slate-200 min-w-[650px]">
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr>
-                <th scope="col" className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-wider md:tracking-[0.2em] w-1/3">Pengguna</th>
-                <th scope="col" className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-wider md:tracking-[0.2em] w-1/4">Role Akses</th>
-                <th scope="col" className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-wider md:tracking-[0.2em] w-1/4">Bergabung</th>
-                <th scope="col" className="px-4 md:px-6 py-3 md:py-4 text-right text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-wider md:tracking-[0.2em] w-1/6">Aksi</th>
+                <th scope="col" className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider md:tracking-[0.2em] w-1/3">Pengguna</th>
+                <th scope="col" className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider md:tracking-[0.2em] w-1/4">Role Akses</th>
+                <th scope="col" className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider md:tracking-[0.2em] w-1/4">Bergabung</th>
+                <th scope="col" className="px-4 md:px-6 py-3 md:py-4 text-right text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider md:tracking-[0.2em] w-1/6">Aksi</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-slate-100">
@@ -421,7 +421,7 @@ export default function AdminUsersPage() {
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <button onClick={handlePrevPage} disabled={currentPage === 1} className="w-8 h-8 md:w-10 md:h-10 flex items-center justify-center rounded-lg md:rounded-xl border border-slate-200 bg-white text-slate-500 hover:border-indigo-600 hover:text-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-sm shrink-0"><ChevronLeft size={14} className="shrink-0" /></button>
-              <div className="px-3 md:px-4 py-1.5 md:py-2 bg-white border border-slate-200 rounded-lg md:rounded-xl text-[10px] md:text-xs font-black text-slate-700 shadow-sm min-w-[60px] md:min-w-[80px] text-center uppercase tracking-widest shrink-0">{currentPage} / {totalPages || 1}</div>
+              <div className="px-3 md:px-4 py-1.5 md:py-2 bg-white border border-slate-200 rounded-lg md:rounded-xl text-[10px] md:text-xs font-bold text-slate-700 shadow-sm min-w-[60px] md:min-w-[80px] text-center uppercase tracking-widest shrink-0">{currentPage} / {totalPages || 1}</div>
               <button onClick={handleNextPage} disabled={currentPage === totalPages || totalPages === 0} className="w-8 h-8 md:w-10 md:h-10 flex items-center justify-center rounded-lg md:rounded-xl border border-slate-200 bg-white text-slate-500 hover:border-indigo-600 hover:text-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-sm shrink-0"><ChevronRight size={14} className="shrink-0" /></button>
             </div>
           </div>
@@ -443,7 +443,7 @@ export default function AdminUsersPage() {
                  <div className="w-24 h-24 rounded-full border-4 border-slate-100 overflow-hidden shadow-sm mb-4">
                     <img loading="lazy" src={getAvatarUrl(selectedInfoUser)} alt="avatar" className="w-full h-full object-cover" />
                  </div>
-                 <h4 className="text-lg font-black text-slate-900 w-full text-center truncate">{selectedInfoUser.name}</h4>
+                 <h4 className="text-lg font-bold text-slate-900 w-full text-center truncate">{selectedInfoUser.name}</h4>
                  <div className="mt-1 mb-5">{getRoleBadge(selectedInfoUser.role)}</div>
 
                  <div className="w-full space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">

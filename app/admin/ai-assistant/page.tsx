@@ -292,7 +292,7 @@ function ConfirmDialog({ state, busy, onCancel, onConfirm }: {
                   onClick={onConfirm}
                   disabled={busy}
                   autoFocus
-                  className="flex-1 py-2.5 md:py-3 px-4 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs md:text-sm rounded-xl transition-colors shadow-lg shadow-rose-200 flex items-center justify-center gap-2 disabled:opacity-70"
+                  className="flex-1 py-2.5 md:py-3 px-4 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs md:text-sm rounded-xl transition-colors shadow-lg shadow-slate-900/5 flex items-center justify-center gap-2 disabled:opacity-70"
                 >
                   {busy && <Loader2 size={16} className="animate-spin" />}
                   {busy ? state.busyLabel : state.confirmLabel}
@@ -767,7 +767,7 @@ export default function AdminAiAssistantPage() {
             onClick={toggleEnabled}
             disabled={togglingStatus}
             className={`shrink-0 flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs md:text-sm font-bold text-white transition-all shadow-lg disabled:opacity-70 ${
-              settings.enabled ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-200' : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200'
+              settings.enabled ? 'bg-rose-600 hover:bg-rose-700 shadow-slate-900/5' : 'bg-emerald-600 hover:bg-emerald-700 shadow-slate-900/5'
             }`}
           >
             {togglingStatus ? <Loader2 size={16} className="animate-spin" /> : <Power size={16} />}
@@ -859,7 +859,7 @@ export default function AdminAiAssistantPage() {
             </div>
 
             <button disabled={saving}
-              className="w-full bg-indigo-600 text-white py-2.5 md:py-3 rounded-xl text-xs md:text-sm font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-200 flex items-center justify-center gap-2 disabled:opacity-70">
+              className="w-full bg-indigo-600 text-white py-2.5 md:py-3 rounded-xl text-xs md:text-sm font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-slate-900/5 flex items-center justify-center gap-2 disabled:opacity-70">
               {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
               {editingId ? 'Simpan Perubahan' : 'Tambahkan'}
             </button>
@@ -884,13 +884,13 @@ export default function AdminAiAssistantPage() {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h4 className="text-sm font-bold text-slate-900">{item.title}</h4>
-                        <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">{item.category}</span>
+                        <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">{item.category}</span>
                         {item.is_pinned && (
-                          <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 text-amber-600 inline-flex items-center gap-1">
+                          <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 text-amber-600 inline-flex items-center gap-1">
                             <Pin size={9} /> Selalu disertakan
                           </span>
                         )}
-                        {!item.is_active && <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">Nonaktif</span>}
+                        {!item.is_active && <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">Nonaktif</span>}
                       </div>
                       <p className="text-xs text-slate-600 mt-2 leading-relaxed whitespace-pre-wrap">{item.content}</p>
                       {item.keywords && <p className="text-[10px] text-slate-400 mt-2">Kata kunci: {item.keywords}</p>}
@@ -1301,7 +1301,7 @@ export default function AdminAiAssistantPage() {
                   Batalkan
                 </button>
                 <button disabled={!settingsDirty || savingSettings}
-                  className="flex items-center gap-2 bg-indigo-600 text-white px-5 py-2 rounded-xl text-xs md:text-sm font-bold hover:bg-indigo-700 shadow-lg shadow-indigo-200 disabled:opacity-40 disabled:shadow-none transition-all">
+                  className="flex items-center gap-2 bg-indigo-600 text-white px-5 py-2 rounded-xl text-xs md:text-sm font-bold hover:bg-indigo-700 shadow-lg shadow-slate-900/5 disabled:opacity-40 disabled:shadow-none transition-all">
                   {savingSettings ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
                   Simpan Pengaturan
                 </button>

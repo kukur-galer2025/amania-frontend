@@ -4,12 +4,8 @@ import { safeStorage } from '@/app/utils/safeStorage';
 import React, { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { 
-  LayoutDashboard, Rocket, Users, FileText, 
-  LogOut, Bell, Tag, ChevronRight, Search,
-  UserCog, Ticket, CreditCard, FileSpreadsheet,
-  CheckCircle2, AlertCircle, Loader2, ArrowRight, Newspaper, Menu, X, ShoppingCart, Layers, Receipt,
-  GraduationCap, BookOpen, Video, MessageSquare, MonitorPlay, Globe, ListTodo, BadgePercent, Bot
+import {
+  LayoutDashboard, Rocket, Users, FileText, LogOut, Bell, Tag, ChevronRight, Search, UserCog, Ticket, CreditCard, FileSpreadsheet, CheckCircle2, AlertCircle, Loader2, ArrowRight, Newspaper, Menu, X, ShoppingCart, Layers, Receipt, GraduationCap, MessageSquare, MonitorPlay, Globe, ListTodo, BadgePercent, Bot
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Toaster } from 'react-hot-toast';
@@ -180,18 +176,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const NavItem = ({ icon: Icon, label, href, target }: { icon: any; label: string; href: string; target?: string }) => {
     const isActive = pathname === href || (pathname.startsWith(href) && href !== '/admin' && href !== '/');
     return (
-      <Link href={href} target={target} onClick={handleMenuClick} className={`flex items-center justify-between px-4 py-3 rounded-2xl transition-all duration-200 group ${isActive ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200' : 'text-slate-500 hover:bg-slate-50 hover:text-indigo-600'}`}>
+      <Link href={href} target={target} onClick={handleMenuClick} className={`flex items-center justify-between px-4 py-3 rounded-2xl transition-all duration-200 group ${isActive ? 'bg-indigo-700 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-50 hover:text-indigo-600'}`}>
         <div className="flex items-center gap-3">
           <Icon size={18} strokeWidth={isActive ? 2.5 : 2} className={isActive ? 'text-white' : 'text-slate-400 group-hover:text-indigo-600'} />
           <span className={`text-sm font-bold leading-none ${isActive ? 'opacity-100' : 'opacity-80'}`}>{label}</span>
         </div>
-        {isActive && <motion.div layoutId="activeAdminPill" className="w-1.5 h-4 rounded-full bg-white/30" />}
+        {isActive && <motion.div layoutId="activeAdminPill" className="w-1 h-4 rounded-full bg-amber-400" />}
       </Link>
     );
   };
 
   if (!isAuthorized) return (
-    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-4">
+    <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
       <Loader2 size={32} className="text-indigo-600 animate-spin" />
       <p className="text-sm font-bold text-slate-500 uppercase tracking-widest">Memverifikasi Akses Sistem...</p>
     </div>
@@ -202,7 +198,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     : pathname.split('/').filter(p => p !== 'admin' && p !== '').join(' / ').replace(/-/g, ' ');
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex font-sans overflow-x-hidden">
+    <div className="min-h-screen bg-background text-slate-900 flex font-sans overflow-x-hidden">
       <Toaster position="top-right" toastOptions={{ duration: 3000 }} />
 
       <AnimatePresence>
@@ -214,26 +210,26 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </AnimatePresence>
 
       <aside className={`
-        fixed top-0 left-0 h-screen w-72 bg-white border-r border-slate-100
+        fixed top-0 left-0 h-screen w-72 bg-white border-r border-slate-200
         flex flex-col z-50 shadow-sm overflow-hidden
         transition-transform duration-300 ease-in-out
         lg:translate-x-0
         ${isMobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}
       `}>
-        <div className="px-6 pt-6 pb-5 flex items-center justify-between flex-shrink-0 border-b border-slate-100">
+        <div className="px-6 h-16 flex items-center justify-between flex-shrink-0 bg-indigo-700 border-b-[3px] border-amber-400">
           <Link href="/admin/dashboard" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-2xl flex items-center justify-center overflow-hidden bg-slate-50 border border-slate-100 group-hover:scale-105 transition-transform">
-              <img loading="lazy" src="/logo-amania.webp" alt="Amania" className="w-full h-full object-contain p-1 dark:brightness-0 dark:invert" />
+            <div className="w-10 h-10 rounded-lg flex items-center justify-center overflow-hidden bg-white/10 border border-white/20 transition-transform">
+              <img loading="lazy" src="/logo-amania.webp" alt="Amania" className="w-full h-full object-contain p-1 brightness-0 invert" />
             </div>
             <div>
-              <p className="text-lg font-black tracking-tight text-slate-900 leading-none">Amania</p>
-              <p className="text-[9px] font-bold text-indigo-500 uppercase tracking-widest mt-0.5">
+              <p className="text-lg font-bold uppercase tracking-tight text-white leading-none">Amania</p>
+              <p className="text-[9px] font-bold text-amber-300 uppercase tracking-widest mt-0.5">
                 {adminRole === 'superadmin' ? 'Super Admin Panel' : 'Creator Panel'}
               </p>
             </div>
           </Link>
           <button onClick={() => setIsMobileMenuOpen(false)}
-            className="p-1.5 lg:hidden text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors">
+            className="p-1.5 lg:hidden text-indigo-100 hover:text-white hover:bg-white/10 rounded-lg transition-colors">
             <X size={18} />
           </button>
         </div>
@@ -312,7 +308,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
         <div className="flex-shrink-0 border-t border-slate-100 p-3">
           <div className="flex items-center gap-3 px-3 py-3 rounded-2xl bg-slate-50 mb-2">
-            <div className="w-9 h-9 rounded-xl bg-indigo-100 flex items-center justify-center text-indigo-700 font-black text-sm flex-shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold text-sm flex-shrink-0">
               {adminName.substring(0, 2).toUpperCase()}
             </div>
             <div className="flex-1 min-w-0">
@@ -336,7 +332,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </aside>
 
       <main className="flex-1 lg:ml-72 w-full min-h-screen flex flex-col">
-        <header className="h-16 bg-white/80 backdrop-blur-xl border-b border-slate-200/70 flex items-center justify-between px-4 md:px-8 sticky top-0 z-30">
+        <header className="h-16 bg-white border-b border-slate-200 shadow-sm flex items-center justify-between px-4 md:px-8 sticky top-0 z-30">
           <div className="flex items-center gap-3 min-w-0">
             <button onClick={() => setIsMobileMenuOpen(true)} className="p-2 lg:hidden text-slate-500 hover:bg-slate-100 rounded-xl transition-colors flex-shrink-0"><Menu size={20} /></button>
             <div className="hidden sm:flex bg-slate-100 p-1.5 rounded-lg text-slate-400 flex-shrink-0"><LayoutDashboard size={15} /></div>
@@ -533,7 +529,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   {adminRole === 'superadmin' ? 'Super Admin' : 'Creator'}
                 </p>
               </div>
-              <div className="w-9 h-9 bg-indigo-100 rounded-xl flex items-center justify-center text-indigo-700 font-black text-sm shadow-sm">
+              <div className="w-9 h-9 bg-indigo-100 rounded-xl flex items-center justify-center text-indigo-700 font-bold text-sm shadow-sm">
                 {adminName.substring(0, 2).toUpperCase()}
               </div>
             </div>

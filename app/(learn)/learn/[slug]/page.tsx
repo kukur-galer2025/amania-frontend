@@ -1,4 +1,5 @@
 import LearnClient from './LearnClient';
+import AuthGate from '@/app/components/AuthGate';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -9,5 +10,5 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 export default function LearnPage() {
-  return <LearnClient />;
+  return <AuthGate feature="Ruang Kursus" icon="course" description="Masuk untuk melanjutkan belajar dan menyimpan progres kursus Anda."><LearnClient /></AuthGate>;
 }

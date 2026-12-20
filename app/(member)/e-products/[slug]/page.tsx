@@ -1,7 +1,6 @@
 import { Metadata } from 'next';
 import { Suspense } from 'react';
 import EProductDetailClient from './EProductDetailClient';
-import { Loader2 } from 'lucide-react';
 
 type Props = {
  params: Promise<{ slug: string }>
@@ -36,8 +35,7 @@ function stripHtml(html: string) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
- const resolvedParams = await params;
- const slug = resolvedParams?.slug || '';
+ const { slug = "" } = await params;
  const product = await getProduct(slug);
 
  const STORAGE_URL = process.env.NEXT_PUBLIC_STORAGE_URL || 'http://127.0.0.1:8000/storage';
@@ -82,17 +80,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  };
 }
 
-export default async function EProductDetailPage({ params }: Props) {
- const resolvedParams = await params;
+export default async function EProductDetailPage() {
 
  return (
- <Suspense fallback={
- <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8FAFC] dark:bg-[#0B1120] gap-5">
- <Loader2 size={32} className="animate-spin text-indigo-600"/>
- <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Memuat Detail Produk...</span>
- </div>
- }>
- <EProductDetailClient slug={resolvedParams.slug} />
- </Suspense>
+ <Suspense fallback={null}>
+   <EProductDetailClient />
+  </Suspense>
  );
 }

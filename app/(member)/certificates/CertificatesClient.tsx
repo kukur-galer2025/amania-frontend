@@ -1,305 +1,129 @@
 "use client";
-import { safeStorage } from '@/app/utils/safeStorage';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
-import { 
- Award, Loader2, ExternalLink, Search, 
- BookOpen, Clock, ChevronRight, FileBadge,
- CheckCircle2, User, Sparkles, ArrowRight, 
- Download, ShieldCheck, Filter, Lock, Gem, Info
-} from 'lucide-react';
-import toast from 'react-hot-toast';
-import { apiFetch } from '@/app/utils/api'; // 🔥 API SAKTI
+import { Award, Clock, Download, Lock } from 'lucide-react';
+
+import { apiFetch } from '@/app/utils/api';
+import { LoadError } from '@/app/components/AuthGate';
+import { Cover, EventDateArt } from '@/app/components/ui/cards';
+import { ButtonLink, CardGridSkeleton, Container, EmptyState, PageHeader, SearchField, Stat, Tabs, buttonClass } from '@/app/components/ui/primitives';
+import { eventPhase, fmtDate, parseDate } from '@/app/components/ui/format';
+
+type Reg = {
+  id: number; status: string; tier: string; name?: string; created_at: string;
+  event?: { slug: string; title: string; image?: string | null; start_time?: string; end_time?: string | null; venue?: string | null; certificate_link?: string | null; certificate_tier?: string | null } | null;
+};
+type Kind = 'ready' | 'locked' | 'waiting';
+type Filter = 'all' | Kind;
+
+const kindOf = (r: Reg): Kind =>
+  r.event?.certificate_tier === 'premium' && r.tier === 'free' ? 'locked' : r.event?.certificate_link ? 'ready' : 'waiting';
 
 export default function CertificatesClient() {
- const [certificates, setCertificates] = useState<any[]>([]);
- const [loading, setLoading] = useState(true);
- const [searchQuery, setSearchQuery] = useState('');
- const [filter, setFilter] = useState<'all' | 'recent' | 'old'>('all');
+  const [regs, setRegs] = useState<Reg[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ok' | 'error'>('loading');
+  const [reload, setReload] = useState(0);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [search, setSearch] = useState('');
 
- // 🔗 AMBIL STORAGE URL DARI .ENV
- const STORAGE_URL = process.env.NEXT_PUBLIC_STORAGE_URL || 'http://127.0.0.1:8000/storage';
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await apiFetch('/my-registrations');
+        const json = await res.json();
+        if (cancelled) return;
+        if (res.ok && json.success) {
+          const list: Reg[] = (json.data || []).filter((r: Reg) => r.status === 'verified' && r.event);
+          setRegs(list.sort((a, b) => (parseDate(b.event?.start_time)?.getTime() || 0) - (parseDate(a.event?.start_time)?.getTime() || 0)));
+          setStatus('ok');
+        } else setStatus('error');
+      } catch {
+        if (!cancelled) setStatus('error');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [reload]);
 
- useEffect(() => {
- const fetchMyCertificates = async () => {
- try {
- const token = safeStorage.getItem('token');
- if (!token) {
- toast.error("Silakan login kembali");
- setLoading(false);
- return;
- }
+  const counts = useMemo(() => ({ ready: regs.filter((r) => kindOf(r) === 'ready').length, locked: regs.filter((r) => kindOf(r) === 'locked').length, waiting: regs.filter((r) => kindOf(r) === 'waiting').length }), [regs]);
+  const list = regs.filter((r) => (filter === 'all' || kindOf(r) === filter) && (!search.trim() || r.event!.title.toLowerCase().includes(search.trim().toLowerCase())));
 
- // 🔥 MENGGUNAKAN APIFETCH (Token sudah otomatis, jadi header manual tidak perlu lagi) 🔥
- const res = await apiFetch('/my-registrations');
- const json = await res.json();
- 
- if (res.ok && json.success) {
- const validCertificates = json.data.filter((reg: any) => 
- reg.status === 'verified' && reg.event
- );
- setCertificates(validCertificates);
- }
- } catch (error) {
- toast.error("Gagal memuat data sertifikat");
- } finally {
- setLoading(false);
- }
- };
+  return (
+    <>
+      <PageHeader
+        eyebrow="Sertifikat"
+        title="Sertifikat Anda"
+        lead="E-sertifikat dari event yang Anda ikuti. Tautan unduhan muncul setelah panitia menerbitkannya."
+        crumbs={[{ label: 'Sertifikat' }]}
+        aside={status === 'ok' && regs.length > 0 ? <div className="grid grid-cols-3 gap-6"><Stat value={counts.ready} label="Siap unduh" /><Stat value={counts.waiting} label="Diproses" /><Stat value={counts.locked} label="Terkunci" /></div> : undefined}
+      />
 
- fetchMyCertificates();
- }, []);
+      <Container className="py-10 md:py-12">
+        {status === 'loading' ? (
+          <CardGridSkeleton count={3} />
+        ) : status === 'error' ? (
+          <LoadError title="Sertifikat belum bisa dimuat" onRetry={() => { setStatus('loading'); setReload((n) => n + 1); }} />
+        ) : regs.length === 0 ? (
+          <EmptyState icon={Award} title="Belum ada sertifikat" description="Ikuti event hingga selesai dan isi absensi untuk mendapatkan e-sertifikat pertama Anda." action={<ButtonLink href="/events">Cari event</ButtonLink>} />
+        ) : (
+          <>
+            <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+              <Tabs
+                items={[
+                  { value: 'all' as Filter, label: 'Semua', count: regs.length },
+                  { value: 'ready' as Filter, label: 'Siap unduh', count: counts.ready },
+                  ...(counts.waiting ? [{ value: 'waiting' as Filter, label: 'Diproses', count: counts.waiting }] : []),
+                  ...(counts.locked ? [{ value: 'locked' as Filter, label: 'Terkunci', count: counts.locked }] : []),
+                ]}
+                value={filter}
+                onChange={setFilter}
+              />
+              <SearchField value={search} onChange={setSearch} placeholder="Cari sertifikat…" className="md:w-72" />
+            </div>
 
- const filteredCertificates = certificates.filter(reg => 
- reg.event?.title?.toLowerCase().includes(searchQuery.toLowerCase())
- ).sort((a, b) => {
- if (filter === 'recent') return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
- if (filter === 'old') return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
- return 0;
- });
-
- if (loading) return (
- <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 bg-[#F4F4F9] dark:bg-[#0B1120]">
- <Loader2 className="animate-spin text-[#6366F1]" size={36} />
- <span className="text-sm font-bold text-slate-500 dark:text-slate-400 tracking-widest uppercase">Memuat Ruang Sertifikat...</span>
- </div>
- );
-
- return (
- <div className="min-h-screen bg-[#F4F4F9] dark:bg-[#0B1120] pb-24 font-sans">
- 
- <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-8">
- 
- {/* HERO SECTION */}
- <div className="relative w-full rounded-[2rem] bg-[#0B0F19] overflow-hidden shadow-2xl dark:shadow-black/25 border border-slate-200/50 dark:border-slate-700/30">
- <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-[#6366F1]/10 blur-[120px] rounded-full pointer-events-none translate-x-1/3 -translate-y-1/4"/>
- <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-purple-600/10 blur-[120px] rounded-full pointer-events-none -translate-x-1/4 translate-y-1/4"/>
- <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-10 mix-blend-overlay pointer-events-none"></div>
-
- <div className="relative z-10 px-6 py-12 md:px-12 md:py-16 flex flex-col md:flex-row md:items-center justify-between gap-10">
- <div className="max-w-2xl">
- <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-white dark:bg-slate-800/30 border border-slate-200/30 dark:border-slate-700/20 rounded-full text-indigo-600 dark:text-[#A5B4FC] text-[10px] font-bold uppercase tracking-widest mb-6 backdrop-blur-md shadow-inner">
- <Sparkles size={14} className="text-[#818CF8]"/> Dashboard Peserta Amania
- </motion.div>
- <motion.h1 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="text-4xl md:text-5xl font-extrabold text-white tracking-tight mb-4 leading-tight">
- Pusat Akses Sertifikat
- </motion.h1>
- <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="text-[#94A3B8] text-sm md:text-base font-medium leading-relaxed max-w-xl">
- Kelola seluruh pendaftaran, pantau status kelulusan, dan unduh E-Certificate Anda untuk memperkuat portofolio profesional dan karir Anda.
- </motion.p>
- </div>
-
- <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.3 }} className="shrink-0">
- <Link href="/events" className="inline-flex items-center justify-center gap-3 px-7 py-4 bg-[#6366F1] hover:bg-[#4F46E5] text-white rounded-2xl text-sm font-bold transition-transform shadow-[0_0_40px_-10px_rgba(99,102,241,0.5)] hover:shadow-[0_0_60px_-15px_rgba(99,102,241,0.7)] group border border-slate-200/30 dark:border-slate-700/20">
- <BookOpen size={18} /> Eksplorasi Katalog 
- <ArrowRight size={18} className="group-hover:translate-x-1.5 transition-transform"/>
- </Link>
- </motion.div>
- </div>
- </div>
-
- {/* TOOLBAR PENCARIAN & FILTER */}
- <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 rounded-2xl p-4 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col md:flex-row items-center justify-between gap-4 relative z-20">
- <div className="relative w-full md:w-96 group">
- <div className="absolute inset-0 bg-indigo-50 dark:bg-indigo-500/5 blur-xl rounded-xl opacity-0 group-focus-within:opacity-100 transition-opacity"/>
- <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-400 z-10" size={18} />
- <input 
- type="text"
- placeholder="Cari sertifikat program Anda..."
- value={searchQuery}
- onChange={(e) => setSearchQuery(e.target.value)}
- className="relative w-full bg-slate-50 dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 rounded-xl py-3 pl-12 pr-4 text-sm font-semibold text-slate-800 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 dark:text-slate-400 focus:bg-white dark:bg-[#111827] focus:outline-none focus:border-[#6366F1] focus:ring-4 focus:ring-[#6366F1]/10 transition-transform"
- />
- </div>
-
- <div className="flex items-center gap-3 w-full md:w-auto">
- <div className="w-10 h-10 rounded-xl bg-slate-50 dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 flex items-center justify-center text-slate-400 dark:text-slate-400 shrink-0">
- <Filter size={18} />
- </div>
- <div className="flex p-1 w-full sm:w-auto bg-slate-100 dark:bg-slate-700/50 rounded-xl border border-slate-200 dark:border-slate-700/50 overflow-x-auto custom-scrollbar">
- {[
- { id: 'all', label: 'Semua' },
- { id: 'recent', label: 'Terbaru' },
- { id: 'old', label: 'Terlama' }
- ].map((tab) => (
- <button
- key={tab.id}
- onClick={() => setFilter(tab.id as any)}
- className={`flex-1 sm:flex-none px-6 py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-transform whitespace-nowrap ${
- filter === tab.id 
- ? 'bg-white dark:bg-[#111827] text-[#6366F1] shadow-sm dark:shadow-black/10 border border-slate-200 dark:border-slate-700/50 dark:border-slate-700' 
- : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 dark:text-slate-200 dark:hover:bg-slate-700/30 hover:bg-slate-200/50'
- }`}
- >
- {tab.label}
- </button>
- ))}
- </div>
- </div>
- </div>
-
- {/* KONTEN UTAMA */}
- <div>
- {certificates.length === 0 ? (
- /* EMPTY STATE */
- <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 border-dashed rounded-[2rem] p-16 flex flex-col items-center justify-center text-center shadow-sm dark:shadow-black/10 relative overflow-hidden">
- <div className="absolute top-0 w-full h-2 bg-gradient-to-r from-transparent via-[#6366F1] to-transparent opacity-20"/>
- <div className="w-20 h-20 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/20 text-indigo-400 rounded-2xl flex items-center justify-center mb-6 shadow-sm dark:shadow-black/10 rotate-3">
- <Award size={40} strokeWidth={1.5} />
- </div>
- <h3 className="text-xl font-extrabold text-slate-900 dark:text-white mb-2">Piala Kosong</h3>
- <p className="text-slate-500 dark:text-slate-400 text-sm font-medium max-w-md mb-8 leading-relaxed">
- Anda belum menyelesaikan program apapun. Mulai perjalanan belajar Anda, kumpulkan ilmu, dan klaim sertifikat pertama Anda!
- </p>
- <Link href="/events" className="px-8 py-3.5 bg-[#0B0F19] text-white rounded-xl text-sm font-bold hover:bg-[#6366F1] shadow-lg dark:shadow-black/20 shadow-slate-900/20 flex items-center gap-2">
- Cari Program Kelas <ArrowRight size={16} />
- </Link>
- </div>
- ) : filteredCertificates.length === 0 ? (
- /* NOT FOUND STATE */
- <div className="py-24 text-center bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 rounded-[2rem] shadow-sm dark:shadow-black/10">
- <div className="w-20 h-20 mx-auto bg-slate-50 dark:bg-[#111827] rounded-full flex items-center justify-center mb-4 border border-slate-100 dark:border-slate-700/50">
- <Search size={32} className="text-slate-300 dark:text-slate-500"/>
- </div>
- <h3 className="text-lg font-bold text-slate-900 dark:text-white">Sertifikat tidak ditemukan</h3>
- <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 font-medium">Coba gunakan kata kunci pencarian yang berbeda.</p>
- </div>
- ) : (
- <>
- {/* 🔥 NOTES G-DRIVE 🔥 */}
- <motion.div 
- initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
- className="mb-8 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/20 p-4 md:p-5 rounded-2xl shadow-sm dark:shadow-black/10 flex items-start gap-4"
- >
- <div className="w-10 h-10 rounded-full bg-white dark:bg-[#111827] flex items-center justify-center text-indigo-500 shadow-sm dark:shadow-black/10 shrink-0 border border-indigo-100 dark:border-indigo-500/20">
- <Info size={20} />
- </div>
- <div>
- <h4 className="text-sm font-bold text-indigo-900 dark:text-indigo-300 mb-1">Panduan Pengambilan Sertifikat</h4>
- <p className="text-xs text-indigo-800 dark:text-indigo-400/80 leading-relaxed max-w-4xl">
- Tautan <strong>"Unduh Sertifikat"</strong> akan mengarahkan Anda ke folder penyimpanan cloud (Google Drive). 
- Silakan cari sertifikat Anda <strong>berdasarkan Nama</strong> yang sesuai dengan yang tercantum pada E-Ticket saat Anda mendaftar.
- </p>
- </div>
- </motion.div>
-
- {/* COMPLEX GRID CARD DENGAN ANIMASI SMOOTH */}
- <motion.div layout className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
- <AnimatePresence mode="popLayout">
- {filteredCertificates.map((reg) => {
- const isLocked = reg.event?.certificate_tier === 'premium' && reg.tier === 'free';
-
- return (
- <motion.div 
- layout
- initial={{ opacity: 0, scale: 0.9 }} 
- animate={{ opacity: 1, scale: 1 }} 
- exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.2 } }}
- transition={{ type:"spring", stiffness: 300, damping: 25 }} 
- key={reg.id} 
- className={`group bg-white dark:bg-[#111827] rounded-3xl border border-slate-200 dark:border-slate-700/50 flex flex-col overflow-hidden relative ${isLocked ? 'opacity-80' : 'shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(99,102,241,0.1)] hover:border-[#6366F1]/30 transition-transform duration-300'}`}
- >
- <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-[#6366F1] to-purple-500 z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-500"/>
-
- <div className="relative w-full aspect-[16/10] bg-slate-100 dark:bg-slate-700/50 overflow-hidden shrink-0">
- {reg.event?.image ? (
- <img loading="lazy" src={`${STORAGE_URL}/${reg.event.image}`} // 🔥 Menggunakan URL Storage dari env
- alt={reg.event.title} 
- className={`w-full h-full object-cover transition-transform duration-700 ${isLocked ? 'grayscale' : 'group-hover:scale-110'}`} 
- />
- ) : (
- <div className="w-full h-full flex items-center justify-center text-slate-300 dark:text-slate-500 bg-slate-200/50 dark:bg-slate-700/30">
- <BookOpen size={40} />
- </div>
- )}
- 
- <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-900/20 to-transparent"/>
- 
- <div className="absolute top-4 left-4">
- <div className="bg-white dark:bg-slate-800/30 backdrop-blur-md border border-slate-200/30 dark:border-slate-700/20 shadow-lg dark:shadow-black/20 px-3 py-1.5 rounded-lg text-[10px] font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
- <CheckCircle2 size={14} className="text-[#34D399]"/> Kelulusan Sah
- </div>
- </div>
-
- <div className="absolute bottom-4 left-4 right-4">
- <h3 className="text-lg font-extrabold text-white leading-tight line-clamp-2 drop-shadow-md dark:shadow-black/15">
- {reg.event?.title || 'Program Telah Selesai'}
- </h3>
- </div>
-
- {/* OVERLAY GEMBOK JIKA TERKUNCI */}
- {isLocked && (
- <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center z-10">
- <div className="bg-white dark:bg-slate-800/90 p-3 rounded-full text-amber-600 shadow-xl dark:shadow-black/20 border border-amber-200/50">
- <Lock size={32} />
- </div>
- </div>
- )}
- </div>
-
- <div className="p-6 flex-1 flex flex-col bg-white dark:bg-[#111827]">
- <div className="flex items-center justify-between mb-6">
- <p className="text-[10px] font-bold text-[#6366F1] uppercase tracking-widest flex items-center gap-1.5">
- <ShieldCheck size={14} /> Resmi Amania
- </p>
- <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest bg-slate-100 dark:bg-slate-700/50 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700/50">
- {new Date(reg.created_at).getFullYear()}
- </p>
- </div>
- 
- <div className="mt-auto">
- <div className="flex items-center gap-3 mb-6 bg-slate-50 dark:bg-slate-700/50 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50">
- <div className="w-10 h-10 rounded-full bg-white dark:bg-[#111827] shadow-sm dark:shadow-black/10 border border-slate-200 dark:border-slate-700/50 text-[#6366F1] flex items-center justify-center shrink-0">
- <User size={18} />
- </div>
- <div className="truncate">
- <p className="text-[10px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider leading-none mb-1">Diberikan Kepada</p>
- <p className="text-sm font-extrabold text-slate-900 dark:text-white truncate">{reg.name}</p>
- </div>
- </div>
-
- {/* TOMBOL KONDISIONAL */}
- {isLocked ? (
- <button disabled className="w-full flex items-center justify-center px-5 py-3.5 bg-slate-100 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-700/50 text-slate-400 dark:text-slate-400 rounded-xl text-sm font-bold cursor-not-allowed">
- <span className="flex items-center gap-2">
- <Gem size={16} className="text-amber-500"/> Sertifikat Khusus Premium
- </span>
- </button>
- ) : reg.event?.certificate_link ? (
- <a 
- href={reg.event.certificate_link} 
- target="_blank"
- rel="noopener noreferrer"
- className="w-full flex items-center justify-between px-5 py-3.5 bg-[#0B0F19] hover:bg-[#6366F1] text-white rounded-xl text-sm font-bold transition-transform shadow-md dark:shadow-black/15 group/btn"
- >
- <span className="flex items-center gap-2">
- <Download size={16} className="text-indigo-400 group-hover/btn:text-white"/> Unduh Sertifikat
- </span>
- <ExternalLink size={14} className="opacity-50 group-hover/btn:opacity-100 group-hover/btn:-translate-y-0.5 group-hover/btn:translate-x-0.5 transition-transform"/>
- </a>
- ) : (
- <div className="w-full flex items-center justify-center gap-2 px-5 py-3.5 bg-slate-50 dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 text-slate-500 dark:text-slate-400 rounded-xl text-sm font-bold cursor-not-allowed">
- <Clock size={16} className="text-amber-500"/> Sedang Diproses Admin
- </div>
- )}
- </div>
-
- </div>
- </motion.div>
- );
- })}
- </AnimatePresence>
- </motion.div>
- </>
- )}
- </div>
- </div>
-
- <style jsx global>{`
- .custom-scrollbar::-webkit-scrollbar { height: 0px; width: 0px; }
- `}</style>
- </div>
- );
+            {list.length === 0 ? (
+              <p className="py-16 text-center text-[15px] text-ink-2">Tidak ada sertifikat yang cocok.</p>
+            ) : (
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {list.map((r) => {
+                  const ev = r.event!;
+                  const kind = kindOf(r);
+                  const past = eventPhase(ev.start_time, ev.end_time) === 'past';
+                  return (
+                    <article key={r.id} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface">
+                      {/* "kertas" sertifikat */}
+                      <div className="relative">
+                        <Cover src={ev.image} title={ev.title} ratio="aspect-[16/10]" fallback={<EventDateArt date={ev.start_time} venue={ev.venue} />} imgClassName={kind === 'locked' ? 'blur-sm grayscale' : ''} />
+                        {kind === 'locked' && (
+                          <div className="absolute inset-0 flex flex-col items-center justify-center bg-navy/70 text-center text-white">
+                            <Lock size={26} className="text-amber-300" />
+                            <p className="mt-2 text-sm font-semibold">Khusus peserta Premium</p>
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex flex-1 flex-col p-5">
+                        <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-accent-ink">{fmtDate(ev.start_time, { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                        <h3 className="mt-1.5 font-serif text-lg font-semibold leading-snug text-ink line-clamp-2">{ev.title}</h3>
+                        {r.name && <p className="mt-1 text-[13px] text-ink-3">a.n. {r.name}</p>}
+                        <div className="mt-auto pt-5">
+                          {kind === 'ready' ? (
+                            <a href={ev.certificate_link!} target="_blank" rel="noopener noreferrer" className={buttonClass('primary', 'md', 'w-full')}><Download size={16} />Unduh sertifikat</a>
+                          ) : kind === 'locked' ? (
+                            <p className="text-[13px] leading-relaxed text-ink-3">Anda terdaftar dengan tiket Basic. Sertifikat event ini hanya untuk peserta Premium.</p>
+                          ) : (
+                            <p className="flex items-start gap-2 text-[13px] leading-relaxed text-ink-3"><Clock size={14} className="mt-0.5 shrink-0" />{past ? 'Sertifikat sedang diproses panitia.' : 'Tersedia setelah event selesai.'} <Link href={`/my-events/${ev.slug}`} className="font-medium text-ink hover:underline">Ruang event</Link></p>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+      </Container>
+    </>
+  );
 }

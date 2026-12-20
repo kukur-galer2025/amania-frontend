@@ -1,456 +1,540 @@
 "use client";
 
-import React, { useEffect, useState, useRef } from 'react';
-import { Plus, Edit2, Trash2, Loader2, Image as ImageIcon, ExternalLink, RefreshCw, Check } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle, CheckCircle2, Edit2, ExternalLink, Eye, EyeOff, Image as ImageIcon, LayoutTemplate, Loader2,
+  Monitor, Plus, Smartphone, Trash2, Upload, X,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
-import { apiFetch } from '@/app/utils/api'; 
-import Link from 'next/link';
 
-const PLACEMENT_OPTIONS = [
-  { value: 'beranda',  label: 'Beranda',        emoji: '🏠' },
-  { value: 'webinar',  label: 'Webinar',        emoji: '🎓' },
-  { value: 'eproduct', label: 'E-Produk',       emoji: '📦' },
-  { value: 'course',   label: 'Kursus',         emoji: '📚' },
-  { value: 'article',  label: 'Artikel/Jurnal', emoji: '📰' },
-];
+import { apiFetch } from '@/app/utils/api';
+import { mediaUrl } from '@/app/components/ui/format';
+import {
+  AD_FORMATS, AD_SLOTS, placementList, slotByKey,
+  type AdFormatKey, type AdSlot, type AdSlotKey, type Advertisement,
+} from '@/app/components/ads/slots';
+
+const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
+
+/* ------------------------------------------------------------------ */
+/*  Diagram mini halaman: menunjukkan letak slot di tata letak.        */
+/* ------------------------------------------------------------------ */
+
+function PageDiagram({ type, className }: { type: AdSlot['diagram']; className?: string }) {
+  const hi = 'rounded-[2px] bg-amber-400 ring-2 ring-amber-200';
+  const block = 'rounded-[2px] bg-slate-200';
+  const line = 'h-[3px] rounded bg-slate-200';
+  return (
+    <div className={cx('flex w-16 shrink-0 flex-col gap-[3px] rounded-md border border-slate-200 bg-white p-1.5', className)} aria-hidden>
+      <div className="mb-[2px] h-[4px] rounded bg-slate-700" />
+      {type === 'below-hero' && (<><div className={cx(block, 'h-5')} /><div className={cx(hi, 'h-2')} /><div className="grid grid-cols-3 gap-[2px]">{[0, 1, 2].map((i) => <div key={i} className={cx(block, 'h-3')} />)}</div></>)}
+      {type === 'middle' && (<><div className={cx(block, 'h-4')} /><div className="grid grid-cols-3 gap-[2px]">{[0, 1, 2].map((i) => <div key={i} className={cx(block, 'h-3')} />)}</div><div className={cx(hi, 'h-2')} /><div className="grid grid-cols-3 gap-[2px]">{[0, 1, 2].map((i) => <div key={i} className={cx(block, 'h-2')} />)}</div></>)}
+      {type === 'top-list' && (<><div className={cx(line, 'w-2/3')} /><div className="grid grid-cols-3 gap-[2px]">{[0, 1, 2].map((i) => <div key={i} className={cx(block, 'h-3')} />)}</div><div className={cx(hi, 'h-2')} /><div className="grid grid-cols-3 gap-[2px]">{[0, 1, 2].map((i) => <div key={i} className={cx(block, 'h-3')} />)}</div></>)}
+      {type === 'sidebar' && (<div className="flex gap-[3px]"><div className="flex flex-1 flex-col gap-[3px]">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className={line} />)}<div className={cx(line, 'w-1/2')} /></div><div className={cx(hi, 'h-8 w-3.5')} /></div>)}
+      {type === 'after-content' && (<><div className={cx(block, 'h-3')} />{[0, 1, 2].map((i) => <div key={i} className={line} />)}<div className={cx(hi, 'h-2')} />{[0, 1].map((i) => <div key={i} className={line} />)}</>)}
+      {type === 'gallery' && (<><div className={cx(line, 'w-2/3')} /><div className={cx(hi, 'h-2')} /><div className={cx(hi, 'h-2')} /><div className={cx(hi, 'h-2')} /></>)}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Pemeriksaan ukuran gambar.                                         */
+/* ------------------------------------------------------------------ */
+
+type Dim = { w: number; h: number };
+
+function sizeVerdict(dim: Dim | null, target: Dim) {
+  if (!dim) return null;
+  const ratio = dim.w / dim.h;
+  const want = target.w / target.h;
+  const off = Math.abs(ratio - want) / want;
+  if (off > 0.1) return { ok: false, text: `Rasio ${ratio.toFixed(2)}:1, seharusnya ${want.toFixed(2)}:1. Gambar tetap tampil utuh, tetapi dengan latar blur di sisinya.` };
+  if (dim.w < target.w * 0.75) return { ok: false, text: `Resolusi kecil (${dim.w}×${dim.h}). Disarankan minimal ${target.w}×${target.h} agar tajam.` };
+  return { ok: true, text: `Ukuran pas (${dim.w}×${dim.h}).` };
+}
+
+/** Bingkai pratinjau yang meniru cara iklan dirender di situs. */
+function PreviewFrame({ src, ratio, onDim, label }: { src: string | null; ratio: Dim; onDim?: (d: Dim) => void; label: string }) {
+  const [dim, setDim] = useState<Dim | null>(null);
+  const want = ratio.w / ratio.h;
+  const fits = dim ? Math.abs(dim.w / dim.h - want) / want <= 0.1 : true;
+  return (
+    <div>
+      <p className="mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">{label}</p>
+      <div className="relative w-full overflow-hidden rounded-xl border border-slate-200 bg-[#0f1b3d]" style={{ aspectRatio: `${ratio.w} / ${ratio.h}` }}>
+        {src ? (
+          <>
+            {!fits && <img src={src} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-2xl" />}
+            <img
+              src={src}
+              alt=""
+              onLoad={(e) => { const d = { w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight }; setDim(d); onDim?.(d); }}
+              className={cx('absolute inset-0 h-full w-full', fits ? 'object-cover' : 'object-contain')}
+            />
+          </>
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-white/50">
+            <ImageIcon size={20} />
+            <span className="text-[11px] font-semibold">{ratio.w} × {ratio.h}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ImagePicker({ label, hint, target, file, existing, onChange, onRemove }: {
+  label: string; hint: string; target: Dim; file: File | null; existing?: string | null; onChange: (f: File | null) => void; onRemove?: () => void;
+}) {
+  const [dim, setDim] = useState<Dim | null>(null);
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  const src = preview || existing || null;
+  const verdict = src ? sizeVerdict(dim, target) : null;
+
+  return (
+    <div className="rounded-2xl border border-slate-200 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-sm font-bold text-slate-900">{label}</p>
+          <p className="text-xs text-slate-500">{hint}</p>
+        </div>
+        <span className="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700">{target.w} × {target.h} px</span>
+      </div>
+      <div className="mt-3">
+        <PreviewFrame key={src || 'empty'} src={src} ratio={target} onDim={setDim} label="Pratinjau" />
+      </div>
+      {verdict && (
+        <p className={cx('mt-2 flex items-start gap-1.5 text-xs font-medium', verdict.ok ? 'text-emerald-600' : 'text-amber-600')}>
+          {verdict.ok ? <CheckCircle2 size={14} className="mt-px shrink-0" /> : <AlertTriangle size={14} className="mt-px shrink-0" />}{verdict.text}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
+          <Upload size={14} />{src ? 'Ganti gambar' : 'Pilih gambar'}
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={(e) => {
+            const f = e.target.files?.[0] || null;
+            e.target.value = '';
+            if (f && f.size > 10 * 1024 * 1024) { toast.error('Ukuran file maksimal 10 MB.'); return; }
+            setDim(null);
+            onChange(f);
+          }} />
+        </label>
+        {file && <button type="button" onClick={() => { setDim(null); onChange(null); }} className="rounded-xl px-3 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100">Batalkan</button>}
+        {!file && existing && onRemove && <button type="button" onClick={onRemove} className="rounded-xl px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50">Hapus gambar ini</button>}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Form tambah / ubah iklan.                                          */
+/* ------------------------------------------------------------------ */
+
+function AdForm({ ad, initialSlot, onClose, onSaved }: { ad: Advertisement | null; initialSlot?: AdSlotKey; onClose: () => void; onSaved: () => void }) {
+  const startSlots = ad ? placementList(ad.placement).filter((k) => slotByKey(k)) : initialSlot ? [initialSlot] : [];
+  const [format, setFormat] = useState<AdFormatKey>(slotByKey(startSlots[0] || '')?.format || 'banner');
+  const [slots, setSlots] = useState<string[]>(startSlots);
+  const [title, setTitle] = useState(ad?.title || '');
+  const [url, setUrl] = useState(ad?.url || '');
+  const [order, setOrder] = useState(String(ad?.order ?? 0));
+  const [active, setActive] = useState(ad?.is_active ?? true);
+  const [image, setImage] = useState<File | null>(null);
+  const [imageMobile, setImageMobile] = useState<File | null>(null);
+  const [removeMobile, setRemoveMobile] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const f = AD_FORMATS[format];
+  const available = AD_SLOTS.filter((s) => s.format === format);
+
+  const switchFormat = (k: AdFormatKey) => {
+    if (k === format) return;
+    setFormat(k);
+    setSlots([]);
+  };
+  const toggleSlot = (k: string) => setSlots((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!slots.length) { toast.error('Pilih minimal satu posisi tampil.'); return; }
+    if (!ad && !image) { toast.error('Unggah gambar iklan terlebih dahulu.'); return; }
+    if (url && !/^https?:\/\//i.test(url)) { toast.error('Tautan harus diawali http:// atau https://'); return; }
+
+    const fd = new FormData();
+    fd.append('placement', JSON.stringify(slots));
+    fd.append('title', title);
+    fd.append('url', url);
+    fd.append('order', String(parseInt(order, 10) || 0));
+    fd.append('is_active', active ? '1' : '0');
+    if (image) fd.append('image', image);
+    if (format === 'banner' && imageMobile) fd.append('image_mobile', imageMobile);
+    if (removeMobile && !imageMobile) fd.append('remove_image_mobile', '1');
+
+    setSaving(true);
+    try {
+      const res = await apiFetch(ad ? `/admin/advertisements/${ad.id}` : '/admin/advertisements', { method: 'POST', body: fd });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success) {
+        toast.success(json.message || 'Iklan tersimpan.');
+        onSaved();
+      } else {
+        const first = json.errors ? Object.values(json.errors as Record<string, string[]>)[0]?.[0] : null;
+        toast.error(first || json.message || 'Gagal menyimpan iklan.');
+      }
+    } catch {
+      toast.error('Gagal terhubung ke server.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-900/60 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }}>
+      <form onSubmit={submit} className="flex max-h-[95vh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
+        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">{ad ? 'Ubah iklan' : 'Tambah iklan'}</h2>
+            <p className="text-xs text-slate-500">Pilih format, tentukan posisi tampil, lalu unggah gambar sesuai ukuran.</p>
+          </div>
+          <button type="button" onClick={onClose} disabled={saving} className="rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Tutup"><X size={20} /></button>
+        </div>
+
+        <div className="flex-1 space-y-7 overflow-y-auto px-6 py-6">
+          {/* 1. Format */}
+          <section>
+            <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">1 · Format ukuran</p>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {(Object.values(AD_FORMATS)).map((fm) => (
+                <button key={fm.key} type="button" onClick={() => switchFormat(fm.key)} aria-pressed={format === fm.key}
+                  className={cx('flex items-center gap-4 rounded-2xl border-2 p-4 text-left transition-colors', format === fm.key ? 'border-indigo-600 bg-indigo-50/60' : 'border-slate-200 hover:border-slate-300')}>
+                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-slate-100">
+                    <span className="block rounded-[3px] bg-amber-400" style={fm.key === 'banner' ? { width: 44, height: 11 } : { width: 24, height: 30 }} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-bold text-slate-900">{fm.label}</span>
+                    <span className="block text-xs font-semibold text-indigo-700">{fm.desktop.w}×{fm.desktop.h} px{fm.mobile ? ` · ponsel ${fm.mobile.w}×${fm.mobile.h}` : ''}</span>
+                    <span className="mt-0.5 block text-xs text-slate-500">{fm.note}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            {ad && <p className="mt-2 text-xs text-slate-500">Mengganti format akan mengosongkan pilihan posisi; satu gambar hanya cocok untuk satu format.</p>}
+          </section>
+
+          {/* 2. Posisi */}
+          <section>
+            <div className="flex items-end justify-between gap-3">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">2 · Posisi tampil ({slots.length} dipilih)</p>
+              <button type="button" onClick={() => setSlots(slots.length === available.length ? [] : available.map((s) => s.key))} className="text-xs font-bold text-indigo-600 hover:underline">
+                {slots.length === available.length ? 'Kosongkan' : 'Pilih semua'}
+              </button>
+            </div>
+            <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
+              {available.map((s) => {
+                const on = slots.includes(s.key);
+                return (
+                  <label key={s.key} className={cx('flex cursor-pointer items-center gap-3 rounded-2xl border p-3 transition-colors', on ? 'border-indigo-600 bg-indigo-50/60' : 'border-slate-200 hover:border-slate-300')}>
+                    <input type="checkbox" checked={on} onChange={() => toggleSlot(s.key)} className="h-4 w-4 shrink-0 accent-indigo-600" />
+                    <PageDiagram type={s.diagram} />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-bold text-slate-900">{s.page}</span>
+                      <span className="block text-xs leading-snug text-slate-500">{s.position}</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 3. Gambar */}
+          <section>
+            <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">3 · Gambar</p>
+            <div className={cx('mt-3 grid grid-cols-1 gap-4', f.mobile && 'lg:grid-cols-[1.6fr_1fr]')}>
+              <ImagePicker
+                label={f.mobile ? 'Gambar desktop & tablet' : 'Gambar iklan'}
+                hint={ad ? 'Kosongkan untuk tetap memakai gambar sekarang.' : 'Wajib. JPG, PNG, WEBP, atau GIF · maks. 10 MB.'}
+                target={f.desktop}
+                file={image}
+                existing={ad ? mediaUrl(ad.image_path) : null}
+                onChange={setImage}
+              />
+              {f.mobile && (
+                <ImagePicker
+                  label="Gambar ponsel (opsional)"
+                  hint="Bila kosong, gambar desktop ditampilkan utuh di ponsel."
+                  target={f.mobile}
+                  file={imageMobile}
+                  existing={ad?.image_mobile_path && !removeMobile ? mediaUrl(ad.image_mobile_path) : null}
+                  onChange={(file) => { setImageMobile(file); if (file) setRemoveMobile(false); }}
+                  onRemove={() => setRemoveMobile(true)}
+                />
+              )}
+            </div>
+            <p className="mt-3 rounded-xl bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-600">
+              <b>Tips:</b> letakkan teks dan logo penting di area tengah dengan jarak ±8% dari tepi. Sudut bingkai sedikit membulat, dan label kecil “Promosi” tampil di luar gambar (tepat di atasnya), jadi seluruh area gambar bisa dipakai untuk desain Anda.
+            </p>
+          </section>
+
+          {/* 4. Detail */}
+          <section>
+            <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">4 · Detail</p>
+            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="block sm:col-span-2">
+                <span className="text-xs font-bold text-slate-700">Judul iklan <span className="text-rose-500">*</span></span>
+                <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={255} placeholder="Mis. Promo Webinar AK Dosen Juli" className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" />
+                <span className="mt-1 block text-[11px] text-slate-400">Juga dipakai sebagai teks alternatif gambar.</span>
+              </label>
+              <label className="block sm:col-span-2">
+                <span className="text-xs font-bold text-slate-700">Tautan tujuan</span>
+                <input value={url} onChange={(e) => setUrl(e.target.value)} type="url" placeholder="https://amania.id/events/…" className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" />
+              </label>
+              <label className="block">
+                <span className="text-xs font-bold text-slate-700">Urutan</span>
+                <input value={order} onChange={(e) => setOrder(e.target.value.replace(/\D/g, ''))} inputMode="numeric" className="mt-1.5 w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" />
+                <span className="mt-1 block text-[11px] text-slate-400">Angka kecil tampil lebih dulu dalam rotasi.</span>
+              </label>
+              <label className="flex items-center gap-3 self-start rounded-xl border border-slate-200 px-4 py-3 sm:mt-6">
+                <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="h-4 w-4 accent-indigo-600" />
+                <span className="text-sm font-bold text-slate-700">Tayangkan sekarang</span>
+              </label>
+            </div>
+          </section>
+        </div>
+
+        <div className="flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50 px-6 py-4">
+          <button type="button" onClick={onClose} disabled={saving} className="rounded-xl px-5 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-200">Batal</button>
+          <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-60">
+            {saving && <Loader2 size={16} className="animate-spin" />}{ad ? 'Simpan perubahan' : 'Tambah iklan'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Halaman.                                                           */
+/* ------------------------------------------------------------------ */
 
 export default function AdminAdvertisementsPage() {
-  const [ads, setAds] = useState<any[]>([]);
+  const [ads, setAds] = useState<Advertisement[]>([]);
   const [loading, setLoading] = useState(true);
-  
-  // Modal State
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingAd, setEditingAd] = useState<any>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [filter, setFilter] = useState<AdSlotKey | null>(null);
+  const [form, setForm] = useState<{ ad: Advertisement | null; slot?: AdSlotKey } | null>(null);
+  const [toDelete, setToDelete] = useState<Advertisement | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
 
-  // Form State
-  const [placements, setPlacements] = useState<string[]>(['beranda']);
-  const [title, setTitle] = useState('');
-  const [url, setUrl] = useState('');
-  const [order, setOrder] = useState('0');
-  const [isActive, setIsActive] = useState(true);
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const STORAGE_URL = process.env.NEXT_PUBLIC_STORAGE_URL || 'http://127.0.0.1:8000/storage';
-
-  const fetchAds = async () => {
+  const load = useCallback(async () => {
     try {
       const res = await apiFetch('/admin/advertisements');
       const json = await res.json();
-      if(json.success) setAds(json.data);
-    } catch (error) {
-      toast.error('Gagal mengambil data iklan');
+      if (json.success) setAds(json.data || []);
+      else toast.error(json.message || 'Gagal memuat iklan.');
+    } catch {
+      toast.error('Gagal terhubung ke server.');
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchAds();
   }, []);
 
-  const resetForm = () => {
-    setPlacements(['beranda']);
-    setTitle('');
-    setUrl('');
-    setOrder('0');
-    setIsActive(true);
-    setImageFile(null);
-    setImagePreview(null);
-    if(fileInputRef.current) fileInputRef.current.value = '';
-    setEditingAd(null);
-  };
+  useEffect(() => { load(); }, [load]);
 
-  const handleOpenModal = (ad: any = null) => {
-    resetForm();
-    if(ad) {
-      setEditingAd(ad);
-      // Handle both array and legacy string formats
-      const p = ad.placement;
-      if (Array.isArray(p)) {
-        setPlacements(p);
-      } else if (typeof p === 'string') {
-        try {
-          const parsed = JSON.parse(p);
-          setPlacements(Array.isArray(parsed) ? parsed : [p]);
-        } catch {
-          setPlacements([p]);
-        }
-      }
-      setTitle(ad.title);
-      setUrl(ad.url || '');
-      setOrder(ad.order.toString());
-      setIsActive(ad.is_active);
-      setImagePreview(`${STORAGE_URL}/${ad.image_path}`);
+  const countBySlot = useMemo(() => {
+    const m = new Map<string, { active: number; total: number }>();
+    for (const ad of ads) for (const k of placementList(ad.placement)) {
+      const c = m.get(k) || { active: 0, total: 0 };
+      c.total += 1; if (ad.is_active) c.active += 1;
+      m.set(k, c);
     }
-    setIsModalOpen(true);
-  };
+    return m;
+  }, [ads]);
 
-  const togglePlacement = (val: string) => {
-    setPlacements(prev => {
-      if (prev.includes(val)) {
-        // Don't allow empty — at least 1 placement required
-        if (prev.length <= 1) return prev;
-        return prev.filter(p => p !== val);
-      }
-      return [...prev, val];
-    });
-  };
+  const pages = useMemo(() => {
+    const g = new Map<string, AdSlot[]>();
+    for (const s of AD_SLOTS) g.set(s.page, [...(g.get(s.page) || []), s]);
+    return [...g.entries()];
+  }, []);
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 10 * 1024 * 1024) {
-        toast.error('Ukuran gambar maksimal 10MB');
-        return;
-      }
-      setImageFile(file);
-      setImagePreview(URL.createObjectURL(file));
-    }
-  };
+  const shown = filter ? ads.filter((a) => placementList(a.placement).includes(filter)) : ads;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if(!title.trim()) return toast.error("Judul wajib diisi");
-    if(!editingAd && !imageFile) return toast.error("Gambar iklan wajib diunggah");
-    if(placements.length === 0) return toast.error("Pilih minimal 1 lokasi tampil");
-
-    setIsSubmitting(true);
-    const toastId = toast.loading('Menyimpan iklan...');
-
+  const toggle = async (ad: Advertisement) => {
+    setBusyId(ad.id);
     try {
-      const formData = new FormData();
-      formData.append('placement', JSON.stringify(placements));
-      formData.append('title', title);
-      formData.append('url', url);
-      formData.append('order', order);
-      formData.append('is_active', isActive ? '1' : '0');
-      if (imageFile) {
-        formData.append('image', imageFile);
-      }
-
-      let res;
-      if (editingAd) {
-        res = await apiFetch(`/admin/advertisements/${editingAd.id}`, {
-          method: 'POST',
-          body: formData,
-        });
-      } else {
-        res = await apiFetch('/admin/advertisements', {
-          method: 'POST',
-          body: formData,
-        });
-      }
-
-      if (res.ok) {
-        toast.success('Iklan berhasil disimpan', { id: toastId });
-        setIsModalOpen(false);
-        fetchAds();
-      } else {
-        const errorData = await res.json();
-        toast.error(errorData.message || 'Gagal menyimpan iklan', { id: toastId });
-      }
-    } catch (error) {
-      toast.error('Terjadi kesalahan koneksi', { id: toastId });
+      const res = await apiFetch(`/admin/advertisements/${ad.id}/toggle`, { method: 'PATCH' });
+      const json = await res.json();
+      if (json.success) { setAds((list) => list.map((a) => (a.id === ad.id ? { ...a, is_active: !a.is_active } : a))); toast.success(json.message || 'Status diubah.'); }
+      else toast.error(json.message || 'Gagal mengubah status.');
+    } catch {
+      toast.error('Gagal terhubung ke server.');
     } finally {
-      setIsSubmitting(false);
+      setBusyId(null);
     }
   };
 
-  const handleToggleActive = async (id: number) => {
-    try {
-      const res = await apiFetch(`/admin/advertisements/${id}/toggle`, {
-        method: 'PATCH'
-      });
-      if(res.ok) {
-        fetchAds();
-        toast.success("Status berhasil diubah");
-      }
-    } catch(err) {
-      toast.error("Gagal mengubah status");
-    }
-  };
-
-  const handleDelete = async (id: number) => {
-    if(!confirm("Yakin ingin menghapus iklan ini?")) return;
-    const toastId = toast.loading('Menghapus iklan...');
+  const remove = async () => {
+    if (!toDelete) return;
+    const id = toDelete.id;
+    setBusyId(id);
     try {
       const res = await apiFetch(`/admin/advertisements/${id}`, { method: 'DELETE' });
-      if(res.ok) {
-        toast.success("Iklan dihapus", { id: toastId });
-        fetchAds();
-      }
-    } catch(err) {
-      toast.error("Gagal menghapus iklan", { id: toastId });
+      const json = await res.json();
+      if (json.success) { setAds((list) => list.filter((a) => a.id !== id)); toast.success('Iklan dihapus.'); }
+      else toast.error(json.message || 'Gagal menghapus.');
+    } catch {
+      toast.error('Gagal terhubung ke server.');
+    } finally {
+      setBusyId(null);
+      setToDelete(null);
     }
   };
-
-  // Helper: parse placement for display
-  const getPlacementLabels = (placement: any): string[] => {
-    let arr: string[] = [];
-    if (Array.isArray(placement)) {
-      arr = placement;
-    } else if (typeof placement === 'string') {
-      try {
-        const parsed = JSON.parse(placement);
-        arr = Array.isArray(parsed) ? parsed : [placement];
-      } catch {
-        arr = [placement];
-      }
-    }
-    return arr;
-  };
-
-  const getPlacementLabel = (val: string) => PLACEMENT_OPTIONS.find(o => o.value === val)?.label || val;
-  const getPlacementEmoji = (val: string) => PLACEMENT_OPTIONS.find(o => o.value === val)?.emoji || '📌';
 
   return (
-    <div className="max-w-7xl mx-auto py-6 md:py-8 px-4 sm:px-6 md:px-8 pb-20 animate-in fade-in duration-500">
-      
-      {/* HEADER */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+    <div className="mx-auto max-w-7xl px-4 py-6 pb-20 sm:px-6 md:px-8 md:py-8">
+      <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Kelola Iklan / Banner Promo</h1>
-          <p className="mt-1 text-sm text-slate-500">Unggah dan atur iklan yang tampil di berbagai halaman user.</p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Kelola Iklan</h1>
+          <p className="mt-1 text-sm text-slate-500">Atur banner promosi per posisi di halaman member. Setiap posisi punya ukuran baku agar tampil pas.</p>
         </div>
-        <button 
-          onClick={() => handleOpenModal()}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-600 rounded-xl text-sm font-bold text-white hover:bg-indigo-700 transition-all shadow-md hover:shadow-lg shadow-indigo-600/20"
-        >
-          <Plus size={18} /> Tambah Iklan
+        <button type="button" onClick={() => setForm({ ad: null, slot: filter || undefined })} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-md hover:bg-indigo-700">
+          <Plus size={18} />Tambah iklan
         </button>
       </div>
 
-      {/* TABLE */}
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200">
-            <thead className="bg-slate-50">
-              <tr>
-                <th className="px-6 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Banner</th>
-                <th className="px-6 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Lokasi Tampil</th>
-                <th className="px-6 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Tautan (URL)</th>
-                <th className="px-6 py-4 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest">Urutan</th>
-                <th className="px-6 py-4 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</th>
-                <th className="px-6 py-4 text-right text-[10px] font-black text-slate-400 uppercase tracking-widest">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 font-medium">
-              {loading ? (
-                <tr>
-                  <td colSpan={6} className="px-6 py-16 text-center">
-                    <Loader2 className="w-6 h-6 text-indigo-500 animate-spin mx-auto mb-3" />
-                    <p className="text-sm font-bold text-slate-400">Memuat data iklan...</p>
-                  </td>
-                </tr>
-              ) : ads.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-6 py-16 text-center">
-                    <div className="w-16 h-16 bg-slate-50 rounded-2xl flex items-center justify-center mx-auto mb-3">
-                      <ImageIcon className="w-8 h-8 text-slate-300" />
-                    </div>
-                    <p className="text-base font-bold text-slate-900">Belum ada iklan.</p>
-                  </td>
-                </tr>
-              ) : (
-                ads.map(ad => (
-                  <tr key={ad.id} className="hover:bg-slate-50/50 transition-colors">
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-4">
-                        <div className="w-32 h-16 rounded-xl bg-slate-100 overflow-hidden border border-slate-200 shrink-0 relative">
-                          <img loading="lazy" src={`${STORAGE_URL}/${ad.image_path}`} alt={ad.title} className="w-full h-full object-cover" />
-                        </div>
-                        <div>
-                          <p className="text-sm font-black text-slate-900">{ad.title}</p>
-                          <p className="text-[10px] font-bold text-slate-400 mt-0.5">Diupload: {new Date(ad.created_at).toLocaleDateString('id-ID')}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex flex-wrap gap-1.5 max-w-[200px]">
-                        {getPlacementLabels(ad.placement).map((p: string) => (
-                          <span key={p} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-600 border border-indigo-100">
-                            {getPlacementEmoji(p)} {getPlacementLabel(p)}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      {ad.url ? (
-                        <a href={ad.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs text-indigo-600 hover:underline font-bold">
-                          Kunjungi <ExternalLink size={12} />
-                        </a>
-                      ) : (
-                        <span className="text-xs text-slate-400">-</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 text-center">
-                      <span className="text-xs font-black text-slate-700">{ad.order}</span>
-                    </td>
-                    <td className="px-6 py-4 text-center">
-                      <button 
-                        onClick={() => handleToggleActive(ad.id)}
-                        className={`inline-flex items-center px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider transition-colors ${ad.is_active ? 'bg-emerald-50 text-emerald-600 border border-emerald-200' : 'bg-slate-100 text-slate-500 border border-slate-200'}`}
-                      >
-                        {ad.is_active ? 'Aktif' : 'Nonaktif'}
-                      </button>
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex justify-end gap-2">
-                        <button onClick={() => handleOpenModal(ad)} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"><Edit2 size={16} /></button>
-                        <button onClick={() => handleDelete(ad.id)} className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"><Trash2 size={16} /></button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+      {/* Panduan ukuran */}
+      <div className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2">
+        {Object.values(AD_FORMATS).map((fm) => (
+          <div key={fm.key} className="flex gap-4 rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="flex h-20 w-24 shrink-0 items-center justify-center rounded-xl bg-slate-50">
+              <div className="flex items-end gap-1.5">
+                <span className="flex items-center justify-center rounded bg-[#0f1b3d] text-[8px] font-bold text-amber-300" style={fm.key === 'banner' ? { width: 64, height: 16 } : { width: 34, height: 42 }}>{fm.key === 'banner' ? '4:1' : '4:5'}</span>
+                {fm.mobile && <span className="flex items-center justify-center rounded bg-[#0f1b3d]/80 text-[7px] font-bold text-amber-300" style={{ width: 20, height: 10 }}>2:1</span>}
+              </div>
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-slate-900">{fm.label}</p>
+              <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold text-indigo-700">
+                <span className="inline-flex items-center gap-1"><Monitor size={13} />{fm.desktop.w} × {fm.desktop.h} px</span>
+                {fm.mobile && <span className="inline-flex items-center gap-1"><Smartphone size={13} />{fm.mobile.w} × {fm.mobile.h} px (opsional)</span>}
+              </p>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-500">{fm.note} Dipakai di {AD_SLOTS.filter((s) => s.format === fm.key).length} posisi.</p>
+            </div>
+          </div>
+        ))}
       </div>
 
-      {/* MODAL FORM IKLAN */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setIsModalOpen(false)}></div>
-          <div className="bg-white w-full max-w-lg rounded-[2rem] shadow-2xl relative z-10 overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-              <h2 className="text-lg font-black text-slate-900">{editingAd ? 'Edit Iklan' : 'Tambah Iklan Baru'}</h2>
-            </div>
-            
-            <div className="p-6 overflow-y-auto custom-scrollbar flex-1">
-              <form onSubmit={handleSubmit} className="space-y-5">
-                
-                {/* Image Upload */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-2 uppercase tracking-wide">Gambar Banner</label>
-                  <div 
-                    onClick={() => fileInputRef.current?.click()}
-                    className="w-full aspect-[16/5] rounded-2xl border-2 border-dashed border-slate-300 hover:border-indigo-500 hover:bg-indigo-50/50 bg-slate-50 cursor-pointer overflow-hidden flex flex-col items-center justify-center transition-colors relative"
-                  >
-                    {imagePreview ? (
-                      <img loading="lazy" src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="text-center p-4">
-                        <ImageIcon className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-                        <p className="text-xs font-bold text-slate-600">Klik untuk upload gambar</p>
-                        <p className="text-[10px] text-slate-400 mt-1">Rekomendasi rasio: 16:5 (Landscape lebar). Ukuran ideal: 1600×500 px. Berlaku untuk SEMUA lokasi tampil.</p>
-                        <p className="text-[10px] text-slate-400 mt-0.5">Format: JPG, PNG, WEBP (Max 10MB)</p>
+      {/* Peta posisi */}
+      <section className="mb-10">
+        <div className="mb-3 flex items-center gap-2">
+          <LayoutTemplate size={18} className="text-indigo-600" />
+          <h2 className="text-base font-bold text-slate-900">Peta posisi iklan</h2>
+        </div>
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          {pages.map(([page, slots]) => (
+            <div key={page} className="border-b border-slate-100 last:border-0">
+              {slots.map((s) => {
+                const c = countBySlot.get(s.key);
+                const fm = AD_FORMATS[s.format];
+                const selected = filter === s.key;
+                return (
+                  <div key={s.key} className={cx('flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:gap-4 sm:px-5', selected && 'bg-indigo-50/60')}>
+                    <div className="flex min-w-0 flex-1 items-center gap-4">
+                      <PageDiagram type={s.diagram} />
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-900">{s.page} <span className="font-medium text-slate-400">· {s.path}</span></p>
+                        <p className="text-xs text-slate-500">{s.position}</p>
+                        <p className="mt-1 text-[11px] font-semibold text-indigo-700">{fm.label} · {fm.desktop.w}×{fm.desktop.h}{fm.mobile ? ` (ponsel ${fm.mobile.w}×${fm.mobile.h})` : ''}</p>
                       </div>
-                    )}
-                    {imagePreview && (
-                      <div className="absolute inset-0 bg-black/40 opacity-0 hover:opacity-100 flex items-center justify-center transition-opacity text-white text-xs font-bold">
-                        Ganti Gambar
-                      </div>
-                    )}
-                  </div>
-                  <input type="file" accept="image/*" ref={fileInputRef} onChange={handleImageChange} className="hidden" />
-                </div>
-
-                {/* Title */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-2 uppercase tracking-wide">Judul Promo / Iklan <span className="text-rose-500">*</span></label>
-                  <input 
-                    type="text" 
-                    value={title} onChange={e => setTitle(e.target.value)} required
-                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-shadow outline-none" 
-                    placeholder="Contoh: Diskon Kemerdekaan 50%" 
-                  />
-                </div>
-
-                {/* Multi-Placement Checkbox Group */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-2 uppercase tracking-wide">
-                    Lokasi Tampil <span className="text-rose-500">*</span>
-                    <span className="text-slate-400 normal-case tracking-normal ml-1">(pilih 1 atau lebih)</span>
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {PLACEMENT_OPTIONS.map(opt => {
-                      const selected = placements.includes(opt.value);
-                      return (
-                        <button
-                          type="button"
-                          key={opt.value}
-                          onClick={() => togglePlacement(opt.value)}
-                          className={`flex items-center gap-2.5 px-3.5 py-3 rounded-xl border-2 text-left transition-all duration-200 ${
-                            selected
-                              ? 'bg-indigo-50 border-indigo-500 text-indigo-700 shadow-sm shadow-indigo-500/10'
-                              : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50'
-                          }`}
-                        >
-                          <div className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 transition-colors ${
-                            selected ? 'bg-indigo-600 text-white' : 'bg-slate-100 border border-slate-300'
-                          }`}>
-                            {selected && <Check size={12} strokeWidth={3} />}
-                          </div>
-                          <div>
-                            <span className="text-sm font-bold block leading-none">{opt.emoji} {opt.label}</span>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* URL */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-2 uppercase tracking-wide">URL Tujuan (Opsional)</label>
-                  <input 
-                    type="url" 
-                    value={url} onChange={e => setUrl(e.target.value)} 
-                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-shadow outline-none" 
-                    placeholder="Contoh: https://amania.id/events/diskon-merdeka" 
-                  />
-                </div>
-
-                {/* Order + Status */}
-                <div className="flex gap-4">
-                  <div className="flex-1">
-                    <label className="block text-xs font-bold text-slate-700 mb-2 uppercase tracking-wide">Urutan</label>
-                    <input 
-                      type="number" 
-                      value={order} onChange={e => setOrder(e.target.value)} 
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-shadow outline-none" 
-                    />
-                  </div>
-                  <div className="flex-1">
-                    <label className="block text-xs font-bold text-slate-700 mb-2 uppercase tracking-wide">Status</label>
-                    <div className="flex items-center mt-3">
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input type="checkbox" className="sr-only peer" checked={isActive} onChange={e => setIsActive(e.target.checked)} />
-                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
-                        <span className="ml-3 text-sm font-bold text-slate-700">{isActive ? 'Aktif' : 'Nonaktif'}</span>
-                      </label>
+                    </div>
+                    <div className="flex items-center gap-2 pl-20 sm:pl-0">
+                      <span className={cx('rounded-full px-2.5 py-1 text-[11px] font-bold', c?.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500')}>
+                        {c?.active ? `${c.active} tayang` : 'Kosong'}{c && c.total > c.active ? ` · ${c.total - c.active} nonaktif` : ''}
+                      </span>
+                      <button type="button" onClick={() => setFilter(selected ? null : s.key)} className={cx('rounded-lg px-3 py-1.5 text-xs font-bold', selected ? 'bg-indigo-600 text-white' : 'text-indigo-600 hover:bg-indigo-50')}>{selected ? 'Semua' : 'Lihat'}</button>
+                      <button type="button" onClick={() => setForm({ ad: null, slot: s.key })} className="rounded-lg px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100" aria-label={`Tambah iklan di ${s.page}, ${s.position}`}><Plus size={14} /></button>
                     </div>
                   </div>
-                </div>
-
-              </form>
+                );
+              })}
             </div>
+          ))}
+        </div>
+      </section>
 
-            <div className="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-3">
-              <button 
-                type="button" 
-                onClick={() => setIsModalOpen(false)}
-                className="px-5 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-200 rounded-xl transition-colors"
-                disabled={isSubmitting}
-              >
-                Batal
-              </button>
-              <button 
-                type="button"
-                onClick={handleSubmit}
-                disabled={isSubmitting}
-                className="inline-flex items-center gap-2 px-6 py-2.5 bg-indigo-600 text-white text-sm font-bold rounded-xl hover:bg-indigo-700 transition-colors shadow-md shadow-indigo-600/20 disabled:opacity-50"
-              >
-                {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : null}
-                {editingAd ? 'Simpan Perubahan' : 'Tambah Iklan'}
+      {/* Daftar iklan */}
+      <section>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-slate-900">
+            {filter ? <>Iklan di {slotByKey(filter)?.page} · <span className="font-medium text-slate-500">{slotByKey(filter)?.position}</span></> : `Semua iklan (${ads.length})`}
+          </h2>
+          {filter && <button type="button" onClick={() => setFilter(null)} className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:underline"><X size={13} />Hapus filter</button>}
+        </div>
+
+        {loading ? (
+          <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white py-16 text-sm font-bold text-slate-400"><Loader2 size={18} className="animate-spin" />Memuat iklan…</div>
+        ) : shown.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-14 text-center">
+            <ImageIcon size={28} className="mx-auto text-slate-300" />
+            <p className="mt-3 text-sm font-bold text-slate-900">{filter ? 'Belum ada iklan di posisi ini.' : 'Belum ada iklan.'}</p>
+            <button type="button" onClick={() => setForm({ ad: null, slot: filter || undefined })} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700"><Plus size={14} />Tambah iklan</button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {shown.map((ad) => {
+              const keys = placementList(ad.placement);
+              const fmKey = slotByKey(keys[0] || '')?.format || 'banner';
+              const fm = AD_FORMATS[fmKey];
+              const img = mediaUrl(ad.image_path);
+              return (
+                <article key={ad.id} className={cx('flex flex-col overflow-hidden rounded-2xl border bg-white', ad.is_active ? 'border-slate-200' : 'border-slate-200 opacity-70')}>
+                  <div className="relative bg-[#0f1b3d]" style={{ aspectRatio: fmKey === 'banner' ? '4 / 1' : '16 / 10' }}>
+                    {img && <img src={img} alt={ad.title} loading="lazy" className="absolute inset-0 h-full w-full object-contain" />}
+                    <span className="absolute left-2 top-2 rounded bg-black/50 px-1.5 py-0.5 text-[10px] font-bold text-white">{fm.label}</span>
+                    {ad.image_mobile_path && <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded bg-black/50 px-1.5 py-0.5 text-[10px] font-bold text-white"><Smartphone size={11} />+ponsel</span>}
+                  </div>
+                  <div className="flex flex-1 flex-col p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="min-w-0 text-sm font-bold leading-snug text-slate-900">{ad.title}</p>
+                      <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500">#{ad.order ?? 0}</span>
+                    </div>
+                    {ad.url
+                      ? <a href={ad.url} target="_blank" rel="noreferrer" className="mt-1 inline-flex max-w-full items-center gap-1 truncate text-xs font-semibold text-indigo-600 hover:underline"><ExternalLink size={12} className="shrink-0" /><span className="truncate">{ad.url}</span></a>
+                      : <p className="mt-1 text-xs text-slate-400">Tanpa tautan</p>}
+                    <div className="mb-4 mt-3 flex flex-wrap gap-1.5">
+                      {keys.map((k) => {
+                        const s = slotByKey(k);
+                        return <span key={k} title={s?.position} className="rounded-md border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-[10.5px] font-bold text-indigo-700">{s ? `${s.page} · ${s.diagram === 'sidebar' ? 'samping' : s.diagram === 'below-hero' ? 'atas' : s.diagram === 'middle' ? 'tengah' : s.diagram === 'after-content' ? 'setelah isi' : s.diagram === 'top-list' ? 'sela daftar' : 'galeri'}` : k}</span>;
+                      })}
+                    </div>
+                    <div className="mt-auto flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                      <button type="button" onClick={() => toggle(ad)} disabled={busyId === ad.id} className={cx('inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold', ad.is_active ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-slate-100 text-slate-500 hover:bg-slate-200')}>
+                        {busyId === ad.id ? <Loader2 size={12} className="animate-spin" /> : ad.is_active ? <Eye size={12} /> : <EyeOff size={12} />}{ad.is_active ? 'Tayang' : 'Nonaktif'}
+                      </button>
+                      <div className="flex gap-1">
+                        <button type="button" onClick={() => setForm({ ad })} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-indigo-600" aria-label="Ubah iklan"><Edit2 size={16} /></button>
+                        <button type="button" onClick={() => setToDelete(ad)} className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-600" aria-label="Hapus iklan"><Trash2 size={16} /></button>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {form && <AdForm ad={form.ad} initialSlot={form.slot} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(); }} />}
+
+      {toDelete && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) setToDelete(null); }}>
+          <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
+            <h3 className="text-lg font-bold text-slate-900">Hapus iklan?</h3>
+            <p className="mt-2 text-sm text-slate-500">“{toDelete.title}” beserta gambarnya akan dihapus permanen dari semua posisi.</p>
+            <div className="mt-6 flex justify-end gap-2">
+              <button type="button" onClick={() => setToDelete(null)} className="rounded-xl px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100">Batal</button>
+              <button type="button" onClick={remove} disabled={busyId === toDelete.id} className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white hover:bg-rose-700 disabled:opacity-60">
+                {busyId === toDelete.id && <Loader2 size={14} className="animate-spin" />}Hapus
               </button>
             </div>
-
           </div>
         </div>
       )}

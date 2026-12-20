@@ -43,7 +43,7 @@ export default function AdminEventsPage() {
       window.URL.revokeObjectURL(url);
       
       toast.success("File berhasil diunduh", { id: loadToast });
-    } catch (error) {
+    } catch {
       toast.error("Terjadi kesalahan sistem", { id: loadToast });
     }
   };
@@ -57,7 +57,7 @@ export default function AdminEventsPage() {
       const res = await apiFetch('/admin/events');
       const json = await res.json();
       setEvents(json.data || []);
-    } catch (error) {
+    } catch {
       toast.error("Gagal mengambil data dari server");
     } finally {
       setLoading(false);
@@ -84,7 +84,7 @@ export default function AdminEventsPage() {
       } else {
         toast.error("Gagal menghapus program", { id: loadToast });
       }
-    } catch (error) {
+    } catch {
       toast.error("Kesalahan sistem.", { id: loadToast });
     }
   };
@@ -179,11 +179,11 @@ export default function AdminEventsPage() {
           <table className="min-w-full divide-y divide-slate-200 min-w-[700px]">
             <thead className="bg-slate-50 border-b border-slate-100">
               <tr>
-                <th scope="col" className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-wider md:tracking-[0.2em]">Program</th>
-                <th scope="col" className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-wider md:tracking-[0.2em]">Status</th>
-                <th scope="col" className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-wider md:tracking-[0.2em]">Jadwal</th>
-                <th scope="col" className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-wider md:tracking-[0.2em]">Tiket / Kuota</th>
-                <th scope="col" className="px-4 md:px-6 py-3 md:py-4 text-right text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-wider md:tracking-[0.2em]">Aksi</th>
+                <th scope="col" className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider md:tracking-[0.2em]">Program</th>
+                <th scope="col" className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider md:tracking-[0.2em]">Status</th>
+                <th scope="col" className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider md:tracking-[0.2em]">Jadwal</th>
+                <th scope="col" className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider md:tracking-[0.2em]">Tiket / Kuota</th>
+                <th scope="col" className="px-4 md:px-6 py-3 md:py-4 text-right text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider md:tracking-[0.2em]">Aksi</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-slate-50 font-medium">
@@ -323,7 +323,7 @@ export default function AdminEventsPage() {
                 <ChevronLeft size={14} className="md:w-4 md:h-4" />
               </button>
               
-              <div className="px-3 md:px-4 py-1.5 md:py-2 bg-white border border-slate-200 rounded-lg md:rounded-xl text-[10px] md:text-xs font-black text-slate-700 shadow-sm min-w-[50px] md:min-w-[80px] text-center">
+              <div className="px-3 md:px-4 py-1.5 md:py-2 bg-white border border-slate-200 rounded-lg md:rounded-xl text-[10px] md:text-xs font-bold text-slate-700 shadow-sm min-w-[50px] md:min-w-[80px] text-center">
                  {currentPage} / {totalPages || 1}
               </div>
 

@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
-import ProfilClient from './ProfilClient';
+import ProfilClient from './ProfilClient';
+import AuthGate from '@/app/components/AuthGate';
 
 export const metadata: Metadata = {
  title: 'Pengaturan Profil | Amania',
@@ -8,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function ProfilPage() {
- return <ProfilClient />;
+ return <AuthGate feature="Profil" icon="user" description="Kelola data diri, foto profil, dan keamanan akun Anda."><ProfilClient /></AuthGate>;
 }

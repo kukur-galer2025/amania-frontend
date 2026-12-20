@@ -42,6 +42,8 @@ export default function ProtectedVideoPlayer({ type, id, className = '', onEnded
   // Fetch signed streaming URL
   useEffect(() => {
     let mounted = true;
+    // Reset status muat setiap kali sumber video berganti, sebelum URL baru diambil.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setError(null);
 

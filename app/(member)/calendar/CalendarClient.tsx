@@ -1,261 +1,207 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { 
- ChevronLeft, ChevronRight, Calendar as CalendarIcon, 
- Clock, MapPin, Video, ArrowRight, Sparkles 
-} from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { apiFetch } from '@/app/utils/api'; // 🔥 API SAKTI
+import { CalendarX2, ChevronLeft, ChevronRight, Clock, MapPin } from 'lucide-react';
+
+import { apiFetch } from '@/app/utils/api';
+import { LoadError } from '@/app/components/AuthGate';
+import { DateBlock, EventPhaseBadge, EventPrice, type EventLike } from '@/app/components/ui/cards';
+import { Button, Container, PageHeader, Skeleton } from '@/app/components/ui/primitives';
+import { cx, eventPhase, fmtDate, fmtTime, parseDate } from '@/app/components/ui/format';
+
+type Ev = EventLike & { id: number };
+
+const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const DAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+
+const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+const sameDay = (a: Date, b: Date) => dayKey(a) === dayKey(b);
 
 export default function CalendarClient() {
- const [currentDate, setCurrentDate] = useState(new Date());
- const [selectedDate, setSelectedDate] = useState(new Date());
- const [events, setEvents] = useState<any[]>([]);
- const [loading, setLoading] = useState(true);
+  const [events, setEvents] = useState<Ev[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ok' | 'error'>('loading');
+  const [reload, setReload] = useState(0);
+  const [cursor, setCursor] = useState(() => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), 1); });
+  const [selected, setSelected] = useState<Date | null>(null);
 
- // Fetching data event dari API
- useEffect(() => {
- const fetchEvents = async () => {
- try {
- // 🔥 MENGGUNAKAN APIFETCH 🔥
- const res = await apiFetch('/events');
- const json = await res.json();
- if (json.success) {
- setEvents(json.data);
- }
- } catch (error) {
- console.error("Gagal memuat event:", error);
- } finally {
- setLoading(false);
- }
- };
- fetchEvents();
- }, []);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await apiFetch('/events');
+        const json = await res.json();
+        if (cancelled) return;
+        if (res.ok && json.success) {
+          const list: Ev[] = (json.data || []).filter((e: Ev) => parseDate(e.start_time));
+          setEvents(list);
+          setStatus('ok');
+          // Buka di bulan event terdekat yang akan datang (bila ada).
+          // Bila tidak ada, buka di bulan event terakhir agar kalender tidak kosong.
+          const dates = list.map((e) => parseDate(e.start_time)!).sort((a, b) => a.getTime() - b.getTime());
+          const next = dates.find((d) => d.getTime() >= Date.now() - 86400000);
+          const target = next || dates[dates.length - 1];
+          if (target) setCursor(new Date(target.getFullYear(), target.getMonth(), 1));
+          if (next) setSelected(next);
+        } else setStatus('error');
+      } catch {
+        if (!cancelled) setStatus('error');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [reload]);
 
- const getDaysInMonth = (year: number, month: number) => new Date(year, month + 1, 0).getDate();
- const getFirstDayOfMonth = (year: number, month: number) => new Date(year, month, 1).getDay();
+  const byDay = useMemo(() => {
+    const m = new Map<string, Ev[]>();
+    for (const e of events) { const d = parseDate(e.start_time)!; const k = dayKey(d); m.set(k, [...(m.get(k) || []), e]); }
+    return m;
+  }, [events]);
 
- const daysInMonth = getDaysInMonth(currentDate.getFullYear(), currentDate.getMonth());
- const firstDay = getFirstDayOfMonth(currentDate.getFullYear(), currentDate.getMonth());
+  const cells = useMemo(() => {
+    const y = cursor.getFullYear(); const mo = cursor.getMonth();
+    const lead = (new Date(y, mo, 1).getDay() + 6) % 7; // Senin = 0
+    const days = new Date(y, mo + 1, 0).getDate();
+    return [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => new Date(y, mo, i + 1))] as (Date | null)[];
+  }, [cursor]);
 
- const prevMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
- const nextMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
- const goToToday = () => {
- const today = new Date();
- setCurrentDate(today);
- setSelectedDate(today);
- };
+  const monthEvents = useMemo(
+    () => events
+      .filter((e) => { const d = parseDate(e.start_time)!; return d.getFullYear() === cursor.getFullYear() && d.getMonth() === cursor.getMonth(); })
+      .sort((a, b) => parseDate(a.start_time)!.getTime() - parseDate(b.start_time)!.getTime()),
+    [events, cursor],
+  );
+  const list = selected ? byDay.get(dayKey(selected)) || [] : monthEvents;
 
- const monthNames = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
- const dayNames = ["Min","Sen","Sel","Rab","Kam","Jum","Sab"];
+  // Bulan lain yang punya event, untuk lompatan cepat.
+  const activeMonths = useMemo(() => {
+    const m = new Map<string, { d: Date; n: number }>();
+    for (const e of events) { const d = parseDate(e.start_time)!; const k = `${d.getFullYear()}-${d.getMonth()}`; const cur = m.get(k); m.set(k, { d: new Date(d.getFullYear(), d.getMonth(), 1), n: (cur?.n || 0) + 1 }); }
+    return [...m.values()].sort((a, b) => b.d.getTime() - a.d.getTime());
+  }, [events]);
 
- const selectedDateEvents = useMemo(() => {
- return events.filter(ev => {
- const eventDate = new Date(ev.start_time);
- return eventDate.getDate() === selectedDate.getDate() &&
- eventDate.getMonth() === selectedDate.getMonth() &&
- eventDate.getFullYear() === selectedDate.getFullYear();
- });
- }, [selectedDate, events]);
+  const move = (delta: number) => { setCursor((c) => new Date(c.getFullYear(), c.getMonth() + delta, 1)); setSelected(null); };
+  const today = new Date();
+  const goToday = () => { setCursor(new Date(today.getFullYear(), today.getMonth(), 1)); setSelected(today); };
 
- const hasEvent = (day: number) => {
- return events.some(ev => {
- const eventDate = new Date(ev.start_time);
- return eventDate.getDate() === day &&
- eventDate.getMonth() === currentDate.getMonth() &&
- eventDate.getFullYear() === currentDate.getFullYear();
- });
- };
+  return (
+    <>
+      <PageHeader
+        eyebrow="Kalender"
+        title="Agenda webinar & kelas."
+        lead="Lihat jadwal per bulan, pilih tanggal untuk melihat detail sesi, lalu daftar langsung dari halaman event."
+        crumbs={[{ label: 'Event', href: '/events' }, { label: 'Kalender' }]}
+      />
 
- const isToday = (day: number) => {
- const today = new Date();
- return day === today.getDate() && 
- currentDate.getMonth() === today.getMonth() && 
- currentDate.getFullYear() === today.getFullYear();
- };
+      <Container className="py-10 md:py-14">
+        {status === 'loading' ? (
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12"><Skeleton className="h-[26rem] rounded-2xl lg:col-span-7" /><div className="space-y-3 lg:col-span-5">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 w-full" />)}</div></div>
+        ) : status === 'error' ? (
+          <LoadError title="Kalender belum bisa dimuat" onRetry={() => { setStatus('loading'); setReload((n) => n + 1); }} />
+        ) : (
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+            {/* Kalender */}
+            <div className="lg:col-span-7">
+              <div className="rounded-2xl border border-line bg-surface p-4 sm:p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="font-serif text-2xl font-semibold text-ink">{MONTHS[cursor.getMonth()]} <span className="text-ink-3">{cursor.getFullYear()}</span></h2>
+                  <div className="flex items-center gap-1.5">
+                    <Button variant="ghost" size="sm" onClick={goToday}>Hari ini</Button>
+                    <button type="button" onClick={() => move(-1)} aria-label="Bulan sebelumnya" className="flex h-9 w-9 items-center justify-center rounded-full border border-line text-ink-2 hover:border-line-strong hover:text-ink"><ChevronLeft size={17} /></button>
+                    <button type="button" onClick={() => move(1)} aria-label="Bulan berikutnya" className="flex h-9 w-9 items-center justify-center rounded-full border border-line text-ink-2 hover:border-line-strong hover:text-ink"><ChevronRight size={17} /></button>
+                  </div>
+                </div>
 
- return (
- <div className="max-w-7xl mx-auto pb-24 font-sans animate-in fade-in duration-500">
- 
- {/* HEADER SECTION */}
- <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pt-4 pb-8 border-b border-slate-200 dark:border-slate-700/50 mb-8">
- <div>
- <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/20 rounded-full text-indigo-600 dark:text-indigo-400 text-[10px] font-bold uppercase tracking-widest shadow-sm dark:shadow-black/10 mb-4">
- <CalendarIcon size={14} /> Jadwal Amania
- </div>
- <h1 className="text-3xl md:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">Kalender Program</h1>
- <p className="text-slate-500 dark:text-slate-400 font-medium mt-2">Pantau jadwal kelas, masterclass, dan webinar yang akan datang.</p>
- </div>
- <button 
- onClick={goToToday} 
- className="px-5 py-2.5 bg-white dark:bg-[#111827] border-2 border-slate-200 dark:border-slate-700/50 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-bold shadow-sm dark:shadow-black/10 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 hover:border-indigo-200 dark:hover:border-indigo-700 hover:text-indigo-600 dark:text-indigo-400 transition-transform w-fit flex items-center gap-2"
- >
- <Clock size={16} /> Hari Ini
- </button>
- </div>
+                <div className="mt-6 grid grid-cols-7 text-center text-[11.5px] font-semibold uppercase tracking-[0.1em] text-ink-3">
+                  {DAYS.map((d) => <div key={d} className="pb-3">{d}</div>)}
+                </div>
+                <div className="grid grid-cols-7 gap-1">
+                  {cells.map((d, i) => {
+                    if (!d) return <div key={`x${i}`} />;
+                    const evs = byDay.get(dayKey(d)) || [];
+                    const isSel = selected && sameDay(d, selected);
+                    const isToday = sameDay(d, today);
+                    return (
+                      <button
+                        key={dayKey(d)}
+                        type="button"
+                        onClick={() => setSelected(isSel ? null : d)}
+                        aria-pressed={!!isSel}
+                        aria-label={`${d.getDate()} ${MONTHS[d.getMonth()]}${evs.length ? `, ${evs.length} event` : ''}`}
+                        className={cx(
+                          'relative flex aspect-square flex-col items-center justify-center rounded-xl text-[15px] tabular-nums transition-colors sm:aspect-[5/4]',
+                          isSel ? 'bg-ink font-semibold text-paper' : evs.length ? 'bg-accent-soft font-semibold text-accent-ink hover:bg-accent/20' : 'text-ink-2 hover:bg-sunken',
+                          isToday && !isSel && 'ring-1 ring-inset ring-ink',
+                        )}
+                      >
+                        {d.getDate()}
+                        {evs.length > 0 && (
+                          <span className="absolute bottom-1.5 flex gap-0.5 sm:bottom-2">
+                            {evs.slice(0, 3).map((e) => <span key={e.id} className={cx('h-1 w-1 rounded-full', isSel ? 'bg-amber-300' : 'bg-accent')} />)}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
- <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
- 
- {/* KIRI: GRID KALENDER INTERAKTIF */}
- <div className="lg:col-span-8 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 rounded-[2rem] p-6 md:p-8 shadow-sm dark:shadow-black/10 relative overflow-hidden">
- <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-50 dark:bg-indigo-500/5 blur-[80px] rounded-full pointer-events-none"/>
+              {activeMonths.length > 0 && (
+                <div className="mt-6">
+                  <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-ink-3">Bulan dengan event</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {activeMonths.map(({ d, n }) => {
+                      const active = d.getFullYear() === cursor.getFullYear() && d.getMonth() === cursor.getMonth();
+                      return (
+                        <button key={d.getTime()} type="button" onClick={() => { setCursor(d); setSelected(null); }}
+                          className={cx('rounded-full border px-3 py-1.5 text-[13px]', active ? 'border-ink bg-ink text-paper' : 'border-line bg-surface text-ink-2 hover:border-line-strong')}>
+                          {MONTHS[d.getMonth()].slice(0, 3)} {d.getFullYear()} <span className="opacity-60">· {n}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
 
- <div className="flex items-center justify-between mb-8 border-b border-slate-100 dark:border-slate-700/50 pb-6 relative z-10">
- <h2 className="text-2xl md:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
- {monthNames[currentDate.getMonth()]} <span className="text-indigo-600 dark:text-indigo-400">{currentDate.getFullYear()}</span>
- </h2>
- <div className="flex items-center gap-2">
- <button onClick={prevMonth} className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700/50 text-slate-500 dark:text-slate-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 hover:text-indigo-600 dark:text-indigo-400 hover:border-indigo-200 dark:hover:border-indigo-700 shadow-sm dark:shadow-black/10">
- <ChevronLeft size={20} />
- </button>
- <button onClick={nextMonth} className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700/50 text-slate-500 dark:text-slate-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 hover:text-indigo-600 dark:text-indigo-400 hover:border-indigo-200 dark:hover:border-indigo-700 shadow-sm dark:shadow-black/10">
- <ChevronRight size={20} />
- </button>
- </div>
- </div>
+            {/* Daftar */}
+            <div className="lg:col-span-5">
+              <div className="flex items-baseline justify-between gap-3 border-b border-line pb-4">
+                <h2 className="font-serif text-xl font-semibold text-ink">
+                  {selected ? fmtDate(selected, { weekday: 'long', day: 'numeric', month: 'long' }) : `Semua di ${MONTHS[cursor.getMonth()]}`}
+                </h2>
+                {selected && <button type="button" onClick={() => setSelected(null)} className="shrink-0 text-sm text-ink-3 hover:text-ink">Lihat sebulan</button>}
+              </div>
 
- <div className="grid grid-cols-7 gap-2 md:gap-4 mb-4 relative z-10">
- {dayNames.map((day, idx) => (
- <div key={day} className={`text-center text-[11px] font-black uppercase tracking-widest ${idx === 0 || idx === 6 ? 'text-rose-400' : 'text-slate-400 dark:text-slate-400'}`}>
- {day}
- </div>
- ))}
- </div>
-
- <div className="grid grid-cols-7 gap-2 md:gap-4 relative z-10">
- {Array.from({ length: firstDay }).map((_, index) => (
- <div key={`empty-${index}`} className="aspect-square rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700/30"></div>
- ))}
- 
- {Array.from({ length: daysInMonth }).map((_, index) => {
- const day = index + 1;
- const isSelected = day === selectedDate.getDate() && currentDate.getMonth() === selectedDate.getMonth() && currentDate.getFullYear() === selectedDate.getFullYear();
- const isCurrentToday = isToday(day);
- const dayHasEvent = hasEvent(day);
-
- return (
- <button
- key={day}
- onClick={() => setSelectedDate(new Date(currentDate.getFullYear(), currentDate.getMonth(), day))}
- className={`relative aspect-square rounded-2xl flex flex-col items-center justify-center text-sm md:text-base font-bold transition-transform duration-300
- ${isSelected 
- ? 'bg-slate-900 text-white shadow-xl dark:shadow-black/20 shadow-slate-900/20 scale-110 z-10 border-transparent' 
- : 'bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 text-slate-700 dark:text-slate-300 hover:border-indigo-400 hover:shadow-md dark:shadow-black/15 hover:text-indigo-600 dark:text-indigo-400'}
- ${isCurrentToday && !isSelected ? 'ring-2 ring-indigo-500 ring-offset-2 text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10' : ''}
- `}
- >
- <span>{day}</span>
- 
- {dayHasEvent && (
- <div className="absolute bottom-2.5 flex gap-1">
- <div className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)]' : 'bg-indigo-500 dark:bg-indigo-400'}`}></div>
- </div>
- )}
- </button>
- );
- })}
- </div>
- </div>
-
- {/* KANAN: PANEL AGENDA DETAIL */}
- <div className="lg:col-span-4 space-y-6">
- <div className="bg-indigo-600 rounded-[2rem] p-8 text-white shadow-xl dark:shadow-black/20 relative overflow-hidden">
- <div className="absolute top-0 right-0 w-40 h-40 bg-white dark:bg-slate-800/30 rounded-full blur-[40px] pointer-events-none translate-x-1/3 -translate-y-1/3"></div>
- <div className="absolute bottom-0 left-0 w-32 h-32 bg-blue-50 dark:bg-blue-500/30 rounded-full blur-[40px] pointer-events-none -translate-x-1/4 translate-y-1/4"></div>
- 
- <div className="relative z-10">
- <p className="text-indigo-200 text-[10px] font-black uppercase tracking-widest mb-2 flex items-center gap-2">
- <CalendarIcon size={14} /> Agenda Harian
- </p>
- <h2 className="text-4xl md:text-5xl font-black tracking-tight leading-none mb-1">
- {selectedDate.getDate()} {monthNames[selectedDate.getMonth()]}
- </h2>
- <p className="text-base font-bold text-indigo-200/80">{selectedDate.getFullYear()}</p>
- </div>
- </div>
-
- <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 rounded-[2rem] p-6 shadow-sm dark:shadow-black/10 min-h-[350px] flex flex-col">
- <h3 className="text-sm font-extrabold text-slate-900 dark:text-white mb-6 flex items-center gap-2 pb-4 border-b border-slate-100 dark:border-slate-700/50">
- <Clock size={16} className="text-indigo-500"/> Jadwal Kegiatan
- </h3>
-
- {loading ? (
- <div className="space-y-4">
- {[1,2].map(i => (
- <div key={i} className="animate-pulse flex gap-4 p-4 border border-slate-100 dark:border-slate-700/50 rounded-2xl">
- <div className="w-12 h-12 bg-slate-100 dark:bg-slate-700/50 rounded-xl shrink-0"></div>
- <div className="flex-1 space-y-2">
- <div className="h-4 bg-slate-100 dark:bg-slate-700/50 rounded w-3/4"></div>
- <div className="h-3 bg-slate-100 dark:bg-slate-700/50 rounded w-1/2"></div>
- </div>
- </div>
- ))}
- </div>
- ) 
- : selectedDateEvents.length > 0 ? (
- <div className="space-y-4">
- <AnimatePresence mode="popLayout">
- {selectedDateEvents.map((event, idx) => (
- <motion.div 
- key={event.id}
- initial={{ opacity: 0, y: 10, scale: 0.95 }} 
- animate={{ opacity: 1, y: 0, scale: 1 }} 
- exit={{ opacity: 0, scale: 0.9 }} 
- transition={{ delay: idx * 0.1, type:"spring", stiffness: 200 }}
- className="group p-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 rounded-2xl hover:border-indigo-300 hover:shadow-lg dark:shadow-black/20 hover:shadow-indigo-500/10 transition-transform duration-300"
- >
- <div className="flex justify-between items-start mb-3">
- <span className="text-[9px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 px-2.5 py-1 rounded-md border border-indigo-100 dark:border-indigo-500/20">
- {event.tier || 'Amania Event'}
- </span>
- <span className="text-xs font-bold text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-[#111827] px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700/50 flex items-center gap-1.5">
- <Clock size={12} />
- {new Date(event.start_time).toLocaleTimeString('id-ID', {hour: '2-digit', minute:'2-digit'})} WIB
- </span>
- </div>
- 
- <h4 className="font-extrabold text-slate-900 dark:text-white text-base mb-4 group-hover:text-indigo-600 dark:text-indigo-400 line-clamp-2 leading-snug">
- {event.title}
- </h4>
- 
- <div className="flex items-center justify-between mt-auto pt-4 border-t border-slate-100 dark:border-slate-700/50">
- <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
- {event.venue.toLowerCase().includes('zoom') ? <Video size={14} className="text-emerald-500"/> : <MapPin size={14} className="text-rose-500"/>}
- <span className="truncate max-w-[140px]">{event.venue}</span>
- </div>
- 
- {/* 🔥 PERBAIKAN LINK MENUJU QUERY PARAMETER 🔥 */}
- <Link href={`/events/detail?slug=${event.slug}`} className="text-slate-400 dark:text-slate-400 bg-slate-50 dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 p-2 rounded-xl group-hover:bg-indigo-600 group-hover:border-indigo-600 group-hover:text-white transition-transform shadow-sm dark:shadow-black/10 group-hover:shadow-indigo-500/30">
- <ArrowRight size={14} />
- </Link>
- </div>
- </motion.div>
- ))}
- </AnimatePresence>
- </div>
- ) 
- : (
- <motion.div 
- initial={{ opacity: 0 }} animate={{ opacity: 1 }}
- className="flex flex-col items-center justify-center text-center py-12 flex-1"
- >
- <div className="w-16 h-16 bg-slate-50 dark:bg-[#111827] rounded-full flex items-center justify-center mb-4 border border-slate-100 dark:border-slate-700/50 shadow-inner">
- <Sparkles size={24} className="text-slate-300 dark:text-slate-500"/>
- </div>
- <p className="text-sm font-extrabold text-slate-700 dark:text-slate-300 mb-1">Hari yang Luang!</p>
- <p className="text-xs font-medium text-slate-500 dark:text-slate-400 max-w-[200px]">Tidak ada jadwal program pada tanggal ini. Waktunya istirahat atau eksplorasi katalog.</p>
- 
- <Link href="/events" className="mt-6 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 px-4 py-2 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900">
- Cari Kelas Baru
- </Link>
- </motion.div>
- )}
- </div>
- </div>
-
- </div>
- </div>
- );
+              {list.length === 0 ? (
+                <div className="flex flex-col items-center py-14 text-center">
+                  <CalendarX2 size={28} className="text-ink-3" strokeWidth={1.6} />
+                  <p className="mt-4 font-medium text-ink">Tidak ada event {selected ? 'di tanggal ini' : 'bulan ini'}</p>
+                  <p className="mt-1 text-sm text-ink-3">Pilih tanggal bertanda, atau lompat ke bulan lain.</p>
+                </div>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {list.map((e) => (
+                    <li key={e.id}>
+                      <Link href={`/events/${e.slug}`} className="group flex gap-4 py-5">
+                        <DateBlock date={e.start_time} />
+                        <div className="min-w-0 flex-1">
+                          <EventPhaseBadge start={e.start_time} end={e.end_time} />
+                          <h3 className="mt-2 font-serif text-[1.08rem] font-semibold leading-snug text-ink line-clamp-2"><span className="link-underline">{e.title}</span></h3>
+                          <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-3">
+                            <span className="inline-flex items-center gap-1"><Clock size={13} />{fmtTime(e.start_time)} WIB</span>
+                            {e.venue && <span className="inline-flex items-center gap-1"><MapPin size={13} />{e.venue}</span>}
+                          </p>
+                          <EventPrice event={e} className={cx('mt-2', eventPhase(e.start_time, e.end_time) === 'past' && 'opacity-70')} />
+                        </div>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+      </Container>
+    </>
+  );
 }

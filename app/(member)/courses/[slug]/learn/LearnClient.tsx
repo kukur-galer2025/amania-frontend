@@ -15,7 +15,7 @@ export default function LearnRedirect() {
 
  return (
  <div className="min-h-[60vh] flex items-center justify-center">
- <p className="text-sm font-bold text-slate-500 dark:text-slate-400">Redirecting...</p>
+ <p className="text-sm text-ink-3">Membuka ruang belajar…</p>
  </div>
  );
 }

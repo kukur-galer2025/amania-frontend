@@ -2,10 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-  Plus, Search, Loader2, CheckCircle2, Clock, ListTodo,
-  Calendar, Flag, Trash2, Edit3, X, CircleDot, Target,
-  MessageSquare, ChevronDown, ChevronUp, Send, Tag, Columns, List,
-  GripVertical, MoreHorizontal, CheckSquare, Square, AlertTriangle
+  Plus, Search, Loader2, CheckCircle2, Clock, ListTodo, Calendar, Flag, Trash2, Edit3, X, CircleDot, Target, MessageSquare, Send, Tag, Columns, List, CheckSquare
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiFetch } from '@/app/utils/api';
@@ -276,6 +273,8 @@ export default function AdminTasksPage() {
       if (updated) setSelectedTask(updated);
       else setSelectedTask(null);
     }
+  // Sengaja hanya saat daftar tugas berubah (selectedTask hanya disinkronkan); fungsi fetch dibuat ulang tiap render sehingga tidak dijadikan dependency.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tasks]);
 
   if (loading) {
@@ -294,7 +293,7 @@ export default function AdminTasksPage() {
     return (
       <div
         onClick={() => setSelectedTask(task)}
-        className={`bg-white rounded-xl border p-3.5 cursor-pointer transition-all hover:shadow-lg hover:-translate-y-0.5 group ${
+        className={`bg-white rounded-xl border p-3.5 cursor-pointer transition-all hover:shadow-lg group ${
           task.status === 'completed' ? 'border-emerald-100 opacity-70' : overdue ? 'border-rose-200' : 'border-slate-200'
         }`}
       >
@@ -358,7 +357,7 @@ export default function AdminTasksPage() {
               <div className={`px-4 py-3 rounded-t-2xl flex items-center justify-between ${cfg.headerBg}`}>
                 <div className="flex items-center gap-2">
                   <Icon size={16} className="text-white" />
-                  <span className="text-sm font-black text-white">{cfg.label}</span>
+                  <span className="text-sm font-bold text-white">{cfg.label}</span>
                   <span className="bg-white/20 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">{colTasks.length}</span>
                 </div>
                 <button
@@ -418,8 +417,6 @@ export default function AdminTasksPage() {
       ) : (
         filteredTasks.map(task => {
           const priority = PRIORITY_CFG[task.priority];
-          const status = STATUS_CFG[task.status];
-          const StatusIcon = status.icon;
           const overdue = isOverdue(task);
           return (
             <div
@@ -501,7 +498,7 @@ export default function AdminTasksPage() {
         <div className="relative w-full max-w-lg bg-white shadow-2xl flex flex-col h-full overflow-hidden animate-in slide-in-from-right duration-300">
           {/* Header */}
           <div className="p-5 border-b border-slate-100 flex items-center justify-between shrink-0">
-            <h3 className="text-lg font-black text-slate-900 truncate pr-4">Detail Task</h3>
+            <h3 className="text-lg font-bold text-slate-900 truncate pr-4">Detail Task</h3>
             <div className="flex items-center gap-2">
               <button onClick={() => openEditModal(task)} className="p-2 rounded-lg hover:bg-slate-100 text-slate-400"><Edit3 size={16} /></button>
               <button onClick={() => setDeletingId(task.id)} className="p-2 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-500"><Trash2 size={16} /></button>
@@ -513,7 +510,7 @@ export default function AdminTasksPage() {
           <div className="flex-1 overflow-y-auto p-5 space-y-6">
             {/* Title & Status */}
             <div>
-              <h2 className={`text-xl font-black ${task.status === 'completed' ? 'line-through text-slate-400' : 'text-slate-900'}`}>{task.title}</h2>
+              <h2 className={`text-xl font-bold ${task.status === 'completed' ? 'line-through text-slate-400' : 'text-slate-900'}`}>{task.title}</h2>
               <div className="flex items-center gap-2 mt-3 flex-wrap">
                 <div className="relative inline-block cursor-pointer hover:opacity-80 transition-opacity">
                   <select
@@ -656,13 +653,13 @@ export default function AdminTasksPage() {
       {/* HEADER */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-50 text-indigo-600 rounded-md text-[10px] font-black uppercase tracking-widest mb-2">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-50 text-indigo-600 rounded-md text-[10px] font-bold uppercase tracking-widest mb-2">
             <Target size={12} /> Manajemen Task
           </div>
-          <h1 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight">To-Do List</h1>
+          <h1 className="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">To-Do List</h1>
           <p className="text-sm text-slate-500 mt-1">Kelola tugas harian Anda dengan tampilan Kanban atau List.</p>
         </div>
-        <button onClick={() => openCreateModal()} className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold transition-all shadow-lg shadow-indigo-200 active:scale-95">
+        <button onClick={() => openCreateModal()} className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold transition-all shadow-lg shadow-slate-900/5 active:scale-95">
           <Plus size={18} /> Tambah Task
         </button>
       </div>
@@ -681,7 +678,7 @@ export default function AdminTasksPage() {
               <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${s.bg} ${s.color}`}><Icon size={18} /></div>
               <div>
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{s.label}</p>
-                <p className={`text-lg font-black ${s.color}`}>{s.value}</p>
+                <p className={`text-lg font-bold ${s.color}`}>{s.value}</p>
               </div>
             </div>
           );
@@ -738,7 +735,7 @@ export default function AdminTasksPage() {
           <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={() => setShowModal(false)} />
           <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg border overflow-hidden">
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="text-lg font-black text-slate-900">{editingTask ? 'Edit Task' : 'Tambah Task Baru'}</h3>
+              <h3 className="text-lg font-bold text-slate-900">{editingTask ? 'Edit Task' : 'Tambah Task Baru'}</h3>
               <button onClick={() => setShowModal(false)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400"><X size={18} /></button>
             </div>
             <form onSubmit={handleSubmit} className="p-5 space-y-4">
@@ -817,7 +814,7 @@ export default function AdminTasksPage() {
                   ))}
                   {formSubtasks.length === 0 && (
                     <p className="text-xs text-slate-400 italic text-center py-2 bg-slate-50 rounded-lg border border-dashed border-slate-200">
-                      Belum ada checklist. Klik "Tambah Item" untuk membuat.
+                      Belum ada checklist. Klik &quot;Tambah Item&quot; untuk membuat.
                     </p>
                   )}
                 </div>
@@ -835,7 +832,7 @@ export default function AdminTasksPage() {
               <div className="flex gap-3 pt-2">
                 <button type="button" onClick={() => setShowModal(false)} className="flex-1 py-2.5 bg-slate-100 text-slate-700 rounded-xl text-sm font-bold hover:bg-slate-200">Batal</button>
                 <button type="submit" disabled={submitting}
-                  className="flex-1 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-bold hover:bg-indigo-700 disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-indigo-200">
+                  className="flex-1 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-bold hover:bg-indigo-700 disabled:opacity-50 flex items-center justify-center gap-2 shadow-lg shadow-slate-900/5">
                   {submitting ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
                   {editingTask ? 'Simpan' : 'Tambah'}
                 </button>
@@ -851,11 +848,11 @@ export default function AdminTasksPage() {
           <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={() => setDeletingId(null)} />
           <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center">
             <div className="w-14 h-14 rounded-full bg-rose-50 flex items-center justify-center mx-auto mb-4"><Trash2 size={24} className="text-rose-500" /></div>
-            <h3 className="text-lg font-black text-slate-900">Hapus Task?</h3>
+            <h3 className="text-lg font-bold text-slate-900">Hapus Task?</h3>
             <p className="text-sm text-slate-500 mt-2">Termasuk subtask dan catatan terkait.</p>
             <div className="flex gap-3 mt-6">
               <button onClick={() => setDeletingId(null)} className="flex-1 py-2.5 bg-slate-100 text-slate-700 rounded-xl text-sm font-bold hover:bg-slate-200">Batal</button>
-              <button onClick={() => handleDelete(deletingId)} className="flex-1 py-2.5 bg-rose-600 text-white rounded-xl text-sm font-bold hover:bg-rose-700 shadow-lg shadow-rose-200">Ya, Hapus</button>
+              <button onClick={() => handleDelete(deletingId)} className="flex-1 py-2.5 bg-rose-600 text-white rounded-xl text-sm font-bold hover:bg-rose-700 shadow-lg shadow-slate-900/5">Ya, Hapus</button>
             </div>
           </div>
         </div>

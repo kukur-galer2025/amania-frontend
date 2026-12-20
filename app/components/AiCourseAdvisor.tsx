@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, X, Send, Bot, User, Loader2, ArrowRight } from 'lucide-react';
+import { Sparkles, X, Send, Bot } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import Link from 'next/link';
 
@@ -161,7 +161,7 @@ export default function AiCourseAdvisor() {
         setSuggestionChips(chips);
       }
 
-    } catch (error) {
+    } catch {
       setMessages(prev => [...prev, { role: 'model', content: 'Maaf, saya sedang mengalami gangguan. Silakan coba beberapa saat lagi.' }]);
     } finally {
       setIsTyping(false);
@@ -178,7 +178,7 @@ export default function AiCourseAdvisor() {
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0, opacity: 0 }}
             onClick={() => setIsOpen(true)}
-            className="fixed bottom-6 right-6 md:bottom-8 md:right-8 w-14 h-14 bg-gradient-to-tr from-indigo-600 to-purple-600 rounded-full shadow-[0_10px_40px_-10px_rgba(79,70,229,0.8)] flex items-center justify-center text-white z-50 hover:scale-105 transition-transform group"
+            className="fixed bottom-6 right-6 md:bottom-8 md:right-8 w-14 h-14 bg-indigo-600 rounded-full shadow-[0_10px_40px_-10px_rgba(79,70,229,0.8)] flex items-center justify-center text-white z-50 transition-transform group hover:bg-indigo-700"
           >
             <Sparkles size={24} className="group-hover:animate-pulse" />
             
@@ -202,8 +202,8 @@ export default function AiCourseAdvisor() {
             className="fixed bottom-6 right-6 md:bottom-8 md:right-8 w-[calc(100vw-48px)] max-w-[380px] h-[550px] max-h-[calc(100vh-100px)] bg-white dark:bg-slate-900 rounded-3xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.2)] dark:shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] border border-slate-200/50 dark:border-slate-700 z-50 flex flex-col overflow-hidden"
           >
             {/* Header */}
-            <div className="bg-gradient-to-r from-indigo-600 to-purple-600 p-4 shrink-0 flex items-center justify-between shadow-sm relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -mr-10 -mt-10"></div>
+            <div className="bg-indigo-600 p-4 shrink-0 flex items-center justify-between shadow-sm relative overflow-hidden hover:bg-indigo-700">
+                <div className="hidden absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -mr-10 -mt-10"></div>
                 <div className="flex items-center gap-3 relative z-10">
                     <div className="w-10 h-10 bg-white/20 backdrop-blur-md rounded-xl flex items-center justify-center text-white border border-white/20">
                         <Sparkles size={20} />
@@ -226,7 +226,7 @@ export default function AiCourseAdvisor() {
                 {messages.map((msg, idx) => (
                     <div key={idx} className={`flex items-end gap-2 ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
                         {msg.role === 'model' && (
-                            <div className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center text-white shrink-0 shadow-sm">
+                            <div className="w-7 h-7 rounded-full bg-indigo-500 flex items-center justify-center text-white shrink-0 shadow-sm hover:bg-indigo-600">
                                 <Bot size={14} />
                             </div>
                         )}
@@ -248,7 +248,7 @@ export default function AiCourseAdvisor() {
                 
                 {isTyping && (
                     <div className="flex items-end gap-2">
-                        <div className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center text-white shrink-0 shadow-sm">
+                        <div className="w-7 h-7 rounded-full bg-indigo-500 flex items-center justify-center text-white shrink-0 shadow-sm hover:bg-indigo-600">
                             <Bot size={14} />
                         </div>
                         <div className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700/50 rounded-2xl rounded-bl-sm p-3.5 shadow-sm flex gap-1.5">

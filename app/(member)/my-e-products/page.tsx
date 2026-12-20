@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
-import MyEProductsClient from './MyEProductsClient';
+import MyEProductsClient from './MyEProductsClient';
+import AuthGate from '@/app/components/AuthGate';
 
 export const metadata: Metadata = {
  title: 'Koleksi E-Produk Saya | Amania',
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function MyEProductsPage() {
- return <MyEProductsClient />;
+ return <AuthGate feature="Koleksi E-Produk" icon="library" description="Akses dan unduh e-book, template, dan materi digital yang Anda miliki."><MyEProductsClient /></AuthGate>;
 }

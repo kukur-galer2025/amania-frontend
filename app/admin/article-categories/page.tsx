@@ -2,7 +2,7 @@
 import { safeStorage } from '@/app/utils/safeStorage';
 
 import React, { useEffect, useState } from 'react';
-import { Plus, Trash2, Loader2, Tag, AlertTriangle, X, ShieldAlert } from 'lucide-react';
+import { Plus, Trash2, Loader2, Tag, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { apiFetch } from '@/app/utils/api'; // 🔥 API SAKTI
@@ -35,7 +35,7 @@ export default function AdminCategoriesPage() {
       const res = await apiFetch('/admin/article-categories');
       const data = await res.json();
       setCategories(data.data);
-    } catch (err) {
+    } catch {
       toast.error("Gagal menarik data kategori.");
     } finally {
       setLoading(false);
@@ -60,7 +60,7 @@ export default function AdminCategoriesPage() {
       } else {
         toast.error("Gagal menambahkan kategori.", { id: loadToast });
       }
-    } catch (error) {
+    } catch {
       toast.error("Kesalahan server.", { id: loadToast });
     } finally {
       setBtnLoading(false);
@@ -85,7 +85,7 @@ export default function AdminCategoriesPage() {
       } else {
         toast.error("Gagal menghapus kategori.", { id: loadToast });
       }
-    } catch (error) {
+    } catch {
       toast.error("Terjadi kesalahan koneksi.", { id: loadToast });
     } finally {
       setIsDeleting(false);
@@ -133,7 +133,7 @@ export default function AdminCategoriesPage() {
                   <button 
                     onClick={confirmDelete}
                     disabled={isDeleting}
-                    className="flex-1 py-2.5 md:py-3 px-4 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs md:text-sm rounded-xl transition-colors shadow-lg shadow-rose-200 flex items-center justify-center gap-2 disabled:opacity-70"
+                    className="flex-1 py-2.5 md:py-3 px-4 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs md:text-sm rounded-xl transition-colors shadow-lg shadow-slate-900/5 flex items-center justify-center gap-2 disabled:opacity-70"
                   >
                     {isDeleting ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
                     {isDeleting ? 'Menghapus...' : 'Ya, Hapus'}
@@ -175,7 +175,7 @@ export default function AdminCategoriesPage() {
                 </div>
                 <button 
                   disabled={btnLoading}
-                  className="w-full bg-indigo-600 text-white py-2.5 md:py-3 rounded-xl text-xs md:text-sm font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-200 flex items-center justify-center gap-2 disabled:opacity-70"
+                  className="w-full bg-indigo-600 text-white py-2.5 md:py-3 rounded-xl text-xs md:text-sm font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-slate-900/5 flex items-center justify-center gap-2 disabled:opacity-70"
                 >
                   {btnLoading ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
                   Simpan Kategori

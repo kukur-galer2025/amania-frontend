@@ -2,11 +2,8 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  CheckCircle2, XCircle, Eye, Search, 
-  Loader2, Ticket, X, Mail, User, CreditCard, 
-  AlertTriangle, MessageSquare, Filter, Calendar, MapPin, Hash, ShieldCheck, ChevronDown,
-  ChevronLeft, ChevronRight
+import {
+  CheckCircle2, XCircle, Eye, Search, Loader2, Ticket, X, Mail, User, CreditCard, AlertTriangle, MessageSquare, Filter, Calendar, Hash, ShieldCheck, ChevronDown, ChevronLeft, ChevronRight
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiFetch } from '@/app/utils/api'; 
@@ -42,7 +39,7 @@ export default function AdminRegistrationsPage() {
       const res = await apiFetch('/admin/registrations');
       const json = await res.json();
       if (json.success) setRegistrations(json.data);
-    } catch (error) { toast.error("Gagal mengambil data pendaftar"); } 
+    } catch { toast.error("Gagal mengambil data pendaftar"); } 
     finally { setLoading(false); }
   };
 
@@ -126,7 +123,7 @@ export default function AdminRegistrationsPage() {
         setRegistrations(backupRegistrations);
         toast.error(json.message || "Gagal memproses", { id: loadToast });
       }
-    } catch (error) {
+    } catch {
       setRegistrations(backupRegistrations);
       toast.error("Terjadi kesalahan jaringan", { id: loadToast });
     }
@@ -235,10 +232,10 @@ export default function AdminRegistrationsPage() {
           <table className="min-w-full divide-y divide-slate-200 min-w-[700px]">
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr>
-                <th className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest">Info Peserta</th>
-                <th className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest">Program & Kelas</th>
-                <th className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</th>
-                <th className="px-4 md:px-6 py-3 md:py-4 text-right text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest">Tindakan</th>
+                <th className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-widest">Info Peserta</th>
+                <th className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-widest">Program & Kelas</th>
+                <th className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-widest">Status</th>
+                <th className="px-4 md:px-6 py-3 md:py-4 text-right text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-widest">Tindakan</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-slate-100">
@@ -335,7 +332,7 @@ export default function AdminRegistrationsPage() {
               >
                 <ChevronLeft size={14} className="shrink-0" />
               </button>
-              <div className="px-3 md:px-4 py-1.5 md:py-2 bg-white border border-slate-200 rounded-lg md:rounded-xl text-[10px] md:text-xs font-black text-slate-700 shadow-sm min-w-[60px] md:min-w-[80px] text-center uppercase tracking-widest shrink-0">
+              <div className="px-3 md:px-4 py-1.5 md:py-2 bg-white border border-slate-200 rounded-lg md:rounded-xl text-[10px] md:text-xs font-bold text-slate-700 shadow-sm min-w-[60px] md:min-w-[80px] text-center uppercase tracking-widest shrink-0">
                 {currentPage} / {totalPages || 1}
               </div>
               <button 
@@ -364,7 +361,7 @@ export default function AdminRegistrationsPage() {
               initial={{ scale: 0.95, opacity: 0, y: 10 }} 
               animate={{ scale: 1, opacity: 1, y: 0 }} 
               exit={{ scale: 0.95, opacity: 0, y: 10 }}
-              className="bg-white rounded-[1.5rem] md:rounded-3xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col max-h-[85vh] border border-slate-200"
+              className="bg-white rounded-2xl md:rounded-3xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col max-h-[85vh] border border-slate-200"
               onClick={(e) => e.stopPropagation()} 
             >
               <div className="px-5 md:px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 shrink-0">
@@ -445,13 +442,13 @@ export default function AdminRegistrationsPage() {
                     <MessageSquare size={16} className="text-rose-500 shrink-0 mt-0.5 md:w-[18px] md:h-[18px]" />
                     <div>
                       <p className="text-[10px] md:text-xs font-bold text-rose-900 mb-0.5">Catatan Penolakan Admin</p>
-                      <p className="text-[11px] md:text-sm font-medium text-rose-700 leading-relaxed">"{selectedDetail.rejection_reason}"</p>
+                      <p className="text-[11px] md:text-sm font-medium text-rose-700 leading-relaxed">&quot;{selectedDetail.rejection_reason}&quot;</p>
                     </div>
                   </div>
                 )}
 
                 <div className="space-y-3">
-                  <h3 className="text-[10px] md:text-xs font-black text-slate-900 uppercase tracking-widest flex items-center gap-2 border-b border-slate-100 pb-2">
+                  <h3 className="text-[10px] md:text-xs font-bold text-slate-900 uppercase tracking-widest flex items-center gap-2 border-b border-slate-100 pb-2">
                     <Ticket size={14} className="text-indigo-500 md:w-4 md:h-4" /> Informasi Kelas
                   </h3>
                   <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 grid gap-4">
@@ -478,7 +475,7 @@ export default function AdminRegistrationsPage() {
                 </div>
 
                 <div className="space-y-3">
-                   <h3 className="text-[10px] md:text-xs font-black text-slate-900 uppercase tracking-widest flex items-center gap-2 border-b border-slate-100 pb-2">
+                   <h3 className="text-[10px] md:text-xs font-bold text-slate-900 uppercase tracking-widest flex items-center gap-2 border-b border-slate-100 pb-2">
                      <User size={14} className="text-blue-500 md:w-4 md:h-4" /> Data Peserta
                    </h3>
                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4 bg-white px-2">
@@ -501,12 +498,12 @@ export default function AdminRegistrationsPage() {
 
                 {parseFloat(selectedDetail.total_amount) > 0 && (
                   <div className="space-y-3">
-                    <h3 className="text-[10px] md:text-xs font-black text-slate-900 uppercase tracking-widest flex items-center gap-2 border-b border-slate-100 pb-2">
+                    <h3 className="text-[10px] md:text-xs font-bold text-slate-900 uppercase tracking-widest flex items-center gap-2 border-b border-slate-100 pb-2">
                       <CreditCard size={14} className="text-emerald-500 md:w-4 md:h-4" /> Detail Pembayaran
                     </h3>
                     <div className="bg-emerald-50/50 border border-emerald-100 rounded-xl p-4 flex items-center justify-between mb-2">
                        <span className="text-[10px] md:text-xs font-bold text-slate-600 uppercase tracking-wider">Total Dibayar</span>
-                       <span className="text-base md:text-lg font-black text-emerald-700">Rp {parseFloat(selectedDetail.total_amount).toLocaleString('id-ID')}</span>
+                       <span className="text-base md:text-lg font-bold text-emerald-700">Rp {parseFloat(selectedDetail.total_amount).toLocaleString('id-ID')}</span>
                     </div>
 
                     <div>
@@ -516,7 +513,7 @@ export default function AdminRegistrationsPage() {
                            onClick={() => setSelectedProof(`${STORAGE_URL}/${selectedDetail.payment_proof}`)}
                            className="relative w-full h-32 md:h-48 bg-slate-100 rounded-xl overflow-hidden cursor-pointer border border-slate-200 group"
                         >
-                           <img loading="lazy" src={`${STORAGE_URL}/${selectedDetail.payment_proof}`} alt="Bukti Bayar" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                           <img loading="lazy" src={`${STORAGE_URL}/${selectedDetail.payment_proof}`} alt="Bukti Bayar" className="w-full h-full object-cover transition-transform duration-500" />
                            <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                              <span className="bg-white px-3 md:px-4 py-1.5 md:py-2 rounded-lg text-[10px] md:text-xs font-bold text-slate-900 flex items-center gap-1.5 md:gap-2 shadow-sm"><Eye size={14} className="md:w-4 md:h-4"/> Lihat Penuh</span>
                            </div>
@@ -568,7 +565,7 @@ export default function AdminRegistrationsPage() {
                 }`}>
                   {confirmModal.action === 'verify' ? <CheckCircle2 size={24} className="md:w-8 md:h-8" /> : <AlertTriangle size={24} className="md:w-8 md:h-8" />}
                 </div>
-                <h3 className="text-lg md:text-xl font-black text-slate-900 mb-1.5 md:mb-2">{confirmModal.title}</h3>
+                <h3 className="text-lg md:text-xl font-bold text-slate-900 mb-1.5 md:mb-2">{confirmModal.title}</h3>
                 <p className="text-slate-500 text-xs md:text-sm font-medium leading-relaxed px-2">{confirmModal.desc}</p>
               </div>
 
@@ -596,8 +593,8 @@ export default function AdminRegistrationsPage() {
                     onClick={executeAction}
                     className={`flex-1 py-2.5 md:py-3 text-white rounded-xl text-xs md:text-sm font-bold transition-all shadow-sm ${
                       confirmModal.action === 'verify' 
-                        ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20' 
-                        : 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/20'
+                        ? 'bg-emerald-600 hover:bg-emerald-700 shadow-slate-900/5' 
+                        : 'bg-rose-600 hover:bg-rose-700 shadow-slate-900/5'
                     }`}
                   >
                     Konfirmasi

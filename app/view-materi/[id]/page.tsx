@@ -38,8 +38,8 @@ export default function ViewMateriIdPage() {
         } else {
           throw new Error("Tautan materi tidak tersedia.");
         }
-      } catch (err: any) {
-        setError(err.message || "Terjadi kesalahan saat memuat materi.");
+      } catch (err) {
+        setError((err as Error).message || "Terjadi kesalahan saat memuat materi.");
         setLoading(false);
       }
     };
@@ -59,7 +59,7 @@ export default function ViewMateriIdPage() {
     <div className="w-screen h-screen overflow-hidden bg-white relative">
       {loading && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-50 z-10">
-          <Loader2 className="animate-spin text-indigo-600 mb-4" size={40} />
+          <Loader2 className="animate-spin text-ink-3 mb-4" size={40} />
           <p className="text-slate-600 font-medium tracking-wide">Memuat materi interaktif...</p>
         </div>
       )}

@@ -33,17 +33,17 @@ export default function ConfirmModal({
     danger: {
       iconBg: 'bg-rose-100',
       iconColor: 'text-rose-600',
-      btnConfirm: 'bg-rose-600 hover:bg-rose-700 text-white shadow-rose-200',
+      btnConfirm: 'bg-rose-600 hover:bg-rose-700 text-white shadow-slate-900/5',
     },
     warning: {
       iconBg: 'bg-amber-100',
       iconColor: 'text-amber-600',
-      btnConfirm: 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-200',
+      btnConfirm: 'bg-amber-500 hover:bg-amber-600 text-white shadow-slate-900/5',
     },
     info: {
       iconBg: 'bg-indigo-100',
       iconColor: 'text-indigo-600',
-      btnConfirm: 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-200',
+      btnConfirm: 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-slate-900/5',
     }
   }[type];
 
@@ -65,7 +65,7 @@ export default function ConfirmModal({
             initial={{ opacity: 0, scale: 0.95, y: 20 }} 
             animate={{ opacity: 1, scale: 1, y: 0 }} 
             exit={{ opacity: 0, scale: 0.95, y: 20 }} 
-            className="relative bg-white w-full max-w-md rounded-[2rem] shadow-2xl overflow-hidden"
+            className="relative bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden"
           >
             {/* Tombol Close Pojok Kanan Atas */}
             {!isLoading && (
@@ -82,7 +82,7 @@ export default function ConfirmModal({
               
               {/* Teks Konten */}
               <div className="flex-1 mt-2 sm:mt-0">
-                <h3 className="text-xl font-black text-slate-900 leading-tight mb-2">
+                <h3 className="text-xl font-bold text-slate-900 leading-tight mb-2">
                   {title}
                 </h3>
                 <p className="text-sm font-medium text-slate-500 leading-relaxed">

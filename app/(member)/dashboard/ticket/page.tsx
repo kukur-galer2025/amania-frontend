@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
-import TicketDashboardClient from './TicketDashboardClient';
+import TicketDashboardClient from './TicketDashboardClient';
+import AuthGate from '@/app/components/AuthGate';
 
 export const metadata: Metadata = {
  title: 'Dashboard Tiket Saya | Amania',
@@ -16,5 +17,5 @@ export const metadata: Metadata = {
 };
 
 export default function DashboardTicketPage() {
- return <TicketDashboardClient />;
+ return <AuthGate feature="Tiket Saya" icon="ticket" description="Lihat status pendaftaran, unggah bukti pembayaran, dan unduh e-ticket Anda."><TicketDashboardClient /></AuthGate>;
 }

@@ -3,7 +3,7 @@ export const safeStorage = {
     if (typeof window === 'undefined') return null;
     try {
       return window.localStorage.getItem(key);
-    } catch (e) {
+    } catch {
       console.warn(`[safeStorage] Access denied to localStorage.getItem('${key}')`);
       return null;
     }
@@ -12,7 +12,7 @@ export const safeStorage = {
     if (typeof window === 'undefined') return;
     try {
       window.localStorage.setItem(key, value);
-    } catch (e) {
+    } catch {
       console.warn(`[safeStorage] Access denied to localStorage.setItem('${key}')`);
     }
   },
@@ -20,7 +20,7 @@ export const safeStorage = {
     if (typeof window === 'undefined') return;
     try {
       window.localStorage.removeItem(key);
-    } catch (e) {
+    } catch {
       console.warn(`[safeStorage] Access denied to localStorage.removeItem('${key}')`);
     }
   },
@@ -28,7 +28,7 @@ export const safeStorage = {
     if (typeof window === 'undefined') return;
     try {
       window.localStorage.clear();
-    } catch (e) {
+    } catch {
       console.warn(`[safeStorage] Access denied to localStorage.clear()`);
     }
   }

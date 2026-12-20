@@ -2,11 +2,8 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion'; 
-import { 
-  Search, CheckCircle2, XCircle, Clock, 
-  Loader2, Inbox, Image as ImageIcon, Eye, X, 
-  CreditCard, TrendingUp, Calendar, Filter, User,
-  ChevronLeft, ChevronRight, ChevronDown
+import {
+  Search, CheckCircle2, XCircle, Clock, Loader2, Inbox, Image as ImageIcon, Eye, X, CreditCard, TrendingUp, Calendar, Filter, ChevronLeft, ChevronRight, ChevronDown
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiFetch } from '@/app/utils/api'; 
@@ -58,7 +55,7 @@ export default function AdminTransactionsPage() {
       } else {
         toast.error(json.message || "Gagal memuat data.");
       }
-    } catch (error) {
+    } catch {
       toast.error("Terjadi kesalahan koneksi server.");
     } finally {
       setLoading(false);
@@ -155,7 +152,7 @@ export default function AdminTransactionsPage() {
           </div>
           <div className="min-w-0">
             <p className="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5 md:mb-1">Total Pendapatan</p>
-            <h3 className="text-lg md:text-2xl font-black text-slate-900 truncate transition-all duration-300">
+            <h3 className="text-lg md:text-2xl font-bold text-slate-900 truncate transition-all duration-300">
               {formatRupiah(dynamicStats.totalRevenue)}
             </h3>
           </div>
@@ -167,7 +164,7 @@ export default function AdminTransactionsPage() {
           </div>
           <div>
             <p className="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5 md:mb-1">Menunggu Validasi</p>
-            <h3 className="text-lg md:text-2xl font-black text-slate-900 transition-all duration-300">
+            <h3 className="text-lg md:text-2xl font-bold text-slate-900 transition-all duration-300">
               {dynamicStats.pendingCount} <span className="text-[10px] md:text-sm font-medium text-slate-500">transaksi</span>
             </h3>
           </div>
@@ -179,7 +176,7 @@ export default function AdminTransactionsPage() {
           </div>
           <div>
             <p className="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5 md:mb-1">Tiket Lunas</p>
-            <h3 className="text-lg md:text-2xl font-black text-slate-900 transition-all duration-300">
+            <h3 className="text-lg md:text-2xl font-bold text-slate-900 transition-all duration-300">
               {dynamicStats.verifiedCount} <span className="text-[10px] md:text-sm font-medium text-slate-500">tiket</span>
             </h3>
           </div>
@@ -246,11 +243,11 @@ export default function AdminTransactionsPage() {
           <table className="min-w-full divide-y divide-slate-200 min-w-[700px]">
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr>
-                <th className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-wider md:tracking-[0.2em] w-[18%]">Waktu Transaksi</th>
-                <th className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-wider md:tracking-[0.2em] w-[25%]">Pendaftar</th>
-                <th className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-wider md:tracking-[0.2em] w-[30%]">Event & Nominal</th>
-                <th className="px-4 md:px-6 py-3 md:py-4 text-center text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-wider md:tracking-[0.2em] w-[12%]">Bukti TF</th>
-                <th className="px-4 md:px-6 py-3 md:py-4 text-right text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-wider md:tracking-[0.2em] w-[15%]">Status</th>
+                <th className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider md:tracking-[0.2em] w-[18%]">Waktu Transaksi</th>
+                <th className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider md:tracking-[0.2em] w-[25%]">Pendaftar</th>
+                <th className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider md:tracking-[0.2em] w-[30%]">Event & Nominal</th>
+                <th className="px-4 md:px-6 py-3 md:py-4 text-center text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider md:tracking-[0.2em] w-[12%]">Bukti TF</th>
+                <th className="px-4 md:px-6 py-3 md:py-4 text-right text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider md:tracking-[0.2em] w-[15%]">Status</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-slate-100">
@@ -284,7 +281,7 @@ export default function AdminTransactionsPage() {
                     </td>
 
                     <td className="px-4 md:px-6 py-3 md:py-4 whitespace-nowrap min-w-0">
-                      <div className="text-xs md:text-sm font-black text-indigo-600 tracking-wide mb-0.5 md:mb-1 truncate w-full">
+                      <div className="text-xs md:text-sm font-bold text-indigo-600 tracking-wide mb-0.5 md:mb-1 truncate w-full">
                         {tx.ticket_code ? `#${tx.ticket_code}` : 'Belum Diverifikasi'}
                       </div>
                       <div className="text-xs md:text-sm font-semibold text-slate-900 truncate w-full" title={tx.user?.name}>{tx.user?.name}</div>
@@ -294,7 +291,7 @@ export default function AdminTransactionsPage() {
                       <div className="text-xs md:text-sm font-bold text-slate-900 truncate" title={tx.event?.title}>
                         {tx.event?.title}
                       </div>
-                      <div className="text-[11px] md:text-sm font-black text-emerald-600 mt-0.5 md:mt-1 truncate w-full">
+                      <div className="text-[11px] md:text-sm font-bold text-emerald-600 mt-0.5 md:mt-1 truncate w-full">
                         {formatRupiah(tx.total_amount)}
                       </div>
                     </td>
@@ -358,7 +355,7 @@ export default function AdminTransactionsPage() {
                 <ChevronLeft size={14} className="mr-1 text-slate-400 md:w-4 md:h-4" /> <span className="hidden sm:inline">Sebelumnya</span><span className="sm:hidden">Prev</span>
               </button>
               
-              <div className="px-3 md:px-4 py-1.5 md:py-2 bg-white border border-slate-200 rounded-lg text-[10px] md:text-xs font-black text-slate-700 shadow-sm min-w-[50px] md:min-w-[70px] text-center">
+              <div className="px-3 md:px-4 py-1.5 md:py-2 bg-white border border-slate-200 rounded-lg text-[10px] md:text-xs font-bold text-slate-700 shadow-sm min-w-[50px] md:min-w-[70px] text-center">
                  {currentPage} / {totalPages || 1}
               </div>
 
@@ -388,7 +385,7 @@ export default function AdminTransactionsPage() {
               initial={{ scale: 0.95, opacity: 0, y: 10 }} 
               animate={{ scale: 1, opacity: 1, y: 0 }} 
               exit={{ scale: 0.95, opacity: 0, y: 10 }}
-              className="bg-white rounded-[1.5rem] md:rounded-3xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col max-h-[85vh] border border-slate-200"
+              className="bg-white rounded-2xl md:rounded-3xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col max-h-[85vh] border border-slate-200"
               onClick={(e) => e.stopPropagation()} 
             >
               <div className="px-5 md:px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 shrink-0">
@@ -444,11 +441,11 @@ export default function AdminTransactionsPage() {
               initial={{ scale: 0.95, opacity: 0, y: 10 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 10 }}
-              className="relative max-w-2xl w-full flex flex-col items-center bg-white p-2 rounded-[1.5rem] md:rounded-[2rem] shadow-2xl border border-slate-200"
+              className="relative max-w-2xl w-full flex flex-col items-center bg-white p-2 rounded-2xl md:rounded-2xl shadow-2xl border border-slate-200"
               onClick={(e) => e.stopPropagation()} 
             >
               <div className="w-full flex justify-between items-center px-4 py-3 mb-2 border-b border-slate-100 min-w-0">
-                 <span className="text-[10px] md:text-xs font-black text-slate-800 uppercase tracking-widest flex items-center gap-2"><ImageIcon size={16} className="text-indigo-500"/> Bukti Pembayaran</span>
+                 <span className="text-[10px] md:text-xs font-bold text-slate-800 uppercase tracking-widest flex items-center gap-2"><ImageIcon size={16} className="text-indigo-500"/> Bukti Pembayaran</span>
                  <button 
                    onClick={() => setProofImage(null)}
                    className="p-1.5 bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 rounded-xl transition-colors shrink-0"

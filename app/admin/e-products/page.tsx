@@ -61,7 +61,7 @@ export default function AdminEProductsPage() {
       if (prodRes.ok && prodJson.success) setProducts(prodJson.data);
       if (catRes.ok && catJson.success) setCategories(catJson.data);
       
-    } catch (error) {
+    } catch {
       toast.error('Gagal mengambil data sistem');
     } finally {
       setLoading(false);
@@ -135,7 +135,7 @@ export default function AdminEProductsPage() {
       } else {
         toast.error(json.message || "Gagal menyimpan produk.", { id: loadToast });
       }
-    } catch (error) {
+    } catch {
       toast.error("Terjadi kesalahan server.", { id: loadToast });
     } finally {
       setIsSubmitting(false);
@@ -156,7 +156,7 @@ export default function AdminEProductsPage() {
       } else {
         toast.error("Gagal menghapus produk.", { id: loadToast });
       }
-    } catch (error) {
+    } catch {
       toast.error("Terjadi kesalahan sistem.", { id: loadToast });
     }
   };
@@ -185,7 +185,7 @@ export default function AdminEProductsPage() {
         setBroadcastStats(json.data);
         if (json.data.pending < 100) setSendLimit(json.data.pending);
       }
-    } catch (e) {}
+    } catch {}
   };
 
   const executeBroadcast = async () => {
@@ -208,7 +208,7 @@ export default function AdminEProductsPage() {
         toast.error(json.message || "Gagal memulai broadcast.");
         setBroadcastMode('confirm');
       }
-    } catch (error) {
+    } catch {
       toast.error("Terjadi kesalahan sistem.");
       setBroadcastMode('confirm');
     }
@@ -228,7 +228,7 @@ export default function AdminEProductsPage() {
           setBroadcastMode('done');
         }
       }
-    } catch (error) {}
+    } catch {}
   };
 
   const closeBroadcastModal = () => {
@@ -264,7 +264,7 @@ export default function AdminEProductsPage() {
         setRecipientPage(json.data.current_page);
         setRecipientLastPage(json.data.last_page);
       }
-    } catch (e) {}
+    } catch {}
     setRecipientLoading(false);
   };
 
@@ -304,10 +304,10 @@ export default function AdminEProductsPage() {
       {/* ════ HEADER SECTION ════ */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-50 text-indigo-600 rounded-md text-[10px] font-black uppercase tracking-widest mb-3">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-50 text-indigo-600 rounded-md text-[10px] font-bold uppercase tracking-widest mb-3">
             <Layers size={12} /> Master Data
           </div>
-          <h1 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight">Katalog E-Produk</h1>
+          <h1 className="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">Katalog E-Produk</h1>
           <p className="text-sm text-slate-500 mt-1">Manajemen E-Book, Template, dan Modul Digital Amania.</p>
         </div>
         
@@ -326,16 +326,16 @@ export default function AdminEProductsPage() {
       </div>
 
       {/* ════ TABLE SECTION ════ */}
-      <div className="bg-white border border-slate-200 rounded-[1.5rem] shadow-sm overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm whitespace-nowrap">
             <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500">
               <tr>
-                <th className="px-6 py-5 font-black uppercase tracking-widest text-[10px]">Info Produk</th>
-                <th className="px-6 py-5 font-black uppercase tracking-widest text-[10px]">Kategori</th>
-                <th className="px-6 py-5 font-black uppercase tracking-widest text-[10px]">Harga (Rp)</th>
-                <th className="px-6 py-5 font-black uppercase tracking-widest text-[10px]">Status</th>
-                <th className="px-6 py-5 font-black uppercase tracking-widest text-[10px] text-right">Kelola Materi</th>
+                <th className="px-6 py-5 font-bold uppercase tracking-widest text-[10px]">Info Produk</th>
+                <th className="px-6 py-5 font-bold uppercase tracking-widest text-[10px]">Kategori</th>
+                <th className="px-6 py-5 font-bold uppercase tracking-widest text-[10px]">Harga (Rp)</th>
+                <th className="px-6 py-5 font-bold uppercase tracking-widest text-[10px]">Status</th>
+                <th className="px-6 py-5 font-bold uppercase tracking-widest text-[10px] text-right">Kelola Materi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -363,7 +363,7 @@ export default function AdminEProductsPage() {
                         </span>
                     </td>
                     <td className="px-6 py-4">
-                        <span className={`font-black px-3 py-1.5 rounded-lg border ${product.price === 0 ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-slate-100 text-slate-700 border-slate-200'}`}>
+                        <span className={`font-bold px-3 py-1.5 rounded-lg border ${product.price === 0 ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-slate-100 text-slate-700 border-slate-200'}`}>
                             {formatRupiah(product.price)}
                         </span>
                     </td>
@@ -412,7 +412,7 @@ export default function AdminEProductsPage() {
                 <ChevronLeft size={14} className="mr-1 text-slate-400" /> <span className="hidden sm:inline">Sebelumnya</span><span className="sm:hidden">Prev</span>
               </button>
               
-              <div className="px-4 py-2 bg-white border border-slate-200 rounded-lg text-xs font-black text-slate-700 shadow-sm min-w-[70px] text-center">
+              <div className="px-4 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-700 shadow-sm min-w-[70px] text-center">
                  {currentPage} / {totalPages || 1}
               </div>
 
@@ -433,7 +433,7 @@ export default function AdminEProductsPage() {
         {isModalOpen && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={closeModal} className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" />
-            <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-4xl bg-[#f8fafc] rounded-[2rem] shadow-[0_20px_60px_rgba(0,0,0,0.3)] overflow-hidden flex flex-col max-h-[95vh] md:max-h-[90vh]">
+            <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-4xl bg-[#f8fafc] rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.3)] overflow-hidden flex flex-col max-h-[95vh] md:max-h-[90vh]">
               
               {/* Modal Header */}
               <div className="px-8 py-5 border-b border-slate-200 flex items-center justify-between shrink-0 bg-white">
@@ -442,7 +442,7 @@ export default function AdminEProductsPage() {
                      <PackageSearch size={20} />
                   </div>
                   <div>
-                    <h2 className="text-xl font-black text-slate-900 leading-none">Buat E-Produk Baru</h2>
+                    <h2 className="text-xl font-bold text-slate-900 leading-none">Buat E-Produk Baru</h2>
                     <p className="text-xs font-bold text-slate-400 mt-1 uppercase tracking-widest">Langkah 1: Informasi Dasar Produk</p>
                   </div>
                 </div>
@@ -455,17 +455,17 @@ export default function AdminEProductsPage() {
                   
                   {/* Kiri: Basic Info & Editor */}
                   <div className="flex-1 space-y-6">
-                    <div className="bg-white p-6 rounded-[1.5rem] border border-slate-200 shadow-sm space-y-5">
-                      <h3 className="text-sm font-black text-slate-900 border-b border-slate-100 pb-3 mb-2 flex items-center gap-2"><FileText size={16} className="text-indigo-500"/> Informasi Utama</h3>
+                    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+                      <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 mb-2 flex items-center gap-2"><FileText size={16} className="text-indigo-500"/> Informasi Utama</h3>
                       
                       <div>
-                        <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Judul Produk <span className="text-rose-500">*</span></label>
+                        <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Judul Produk <span className="text-rose-500">*</span></label>
                         <input type="text" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Cth: E-Book Panduan Investasi Saham" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all shadow-inner" />
                       </div>
                       
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <div>
-                          <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Kategori <span className="text-rose-500">*</span></label>
+                          <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Kategori <span className="text-rose-500">*</span></label>
                           <select required value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all cursor-pointer shadow-inner appearance-none">
                             <option value="" disabled>-- Pilih --</option>
                             {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -473,7 +473,7 @@ export default function AdminEProductsPage() {
                         </div>
                         <div>
                           <div className="flex items-center justify-between mb-2">
-                            <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest">Harga (Rp) <span className="text-rose-500">*</span></label>
+                            <label className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Harga (Rp) <span className="text-rose-500">*</span></label>
                             <button type="button" onClick={() => setIsTripayInfoOpen(true)} className="text-indigo-500 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 p-1 rounded-md transition-colors" title="Lihat S&K Tripay">
                               <Info size={14} />
                             </button>
@@ -514,7 +514,7 @@ export default function AdminEProductsPage() {
 
                       {/* AREA REACT QUILL */}
                       <div className="pt-2">
-                        <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Deskripsi / Sales Copy <span className="text-rose-500">*</span></label>
+                        <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Deskripsi / Sales Copy <span className="text-rose-500">*</span></label>
                         <div className="bg-white rounded-xl overflow-hidden border border-slate-200 focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-500 shadow-sm transition-all">
                           <ReactQuill theme="snow" value={description} onChange={setDescription} modules={quillModules} placeholder="Yakinkan calon pembeli dengan deskripsi yang menarik..." className="min-h-[200px]" />
                         </div>
@@ -525,13 +525,13 @@ export default function AdminEProductsPage() {
                   {/* Kanan: Upload Cover & Info */}
                   <div className="w-full lg:w-80 shrink-0 space-y-6">
                     
-                    <div className="bg-white p-6 rounded-[1.5rem] border border-slate-200 shadow-sm space-y-5">
-                      <h3 className="text-sm font-black text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2"><ImageIcon size={16} className="text-indigo-500"/> Cover Produk</h3>
+                    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+                      <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2"><ImageIcon size={16} className="text-indigo-500"/> Cover Produk</h3>
                       
                       {/* COVER UPLOAD */}
                       <div>
                         <div className="flex justify-between items-end mb-2">
-                          <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest">Cover Image</label>
+                          <label className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Cover Image</label>
                           <span className="text-[9px] font-bold bg-slate-100 text-slate-500 px-2 py-0.5 rounded-md">Maks 10MB</span>
                         </div>
                         <div className="relative border-2 border-dashed border-slate-200 hover:border-indigo-400 bg-slate-50 rounded-2xl p-4 text-center transition-colors group">
@@ -563,9 +563,9 @@ export default function AdminEProductsPage() {
               </div>
 
               {/* Modal Footer */}
-              <div className="px-8 py-5 border-t border-slate-200 bg-slate-50 flex justify-end gap-3 shrink-0 rounded-b-[2rem]">
+              <div className="px-8 py-5 border-t border-slate-200 bg-slate-50 flex justify-end gap-3 shrink-0 rounded-b-2xl">
                 <button type="button" onClick={closeModal} disabled={isSubmitting} className="px-6 py-3 text-sm font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 hover:text-slate-900 rounded-xl transition-colors shadow-sm">Batalkan</button>
-                <button type="submit" form="productForm" disabled={isSubmitting} className="flex items-center gap-2 px-8 py-3 text-sm font-black text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-all shadow-[0_4px_15px_rgba(79,70,229,0.3)] disabled:opacity-70 disabled:shadow-none active:scale-95">
+                <button type="submit" form="productForm" disabled={isSubmitting} className="flex items-center gap-2 px-8 py-3 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-all shadow-[0_4px_15px_rgba(79,70,229,0.3)] disabled:opacity-70 disabled:shadow-none active:scale-95">
                   {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : <ArrowUpRight size={18} />}
                   {isSubmitting ? 'Memproses...' : 'Lanjut ke Kelola Materi'}
                 </button>
@@ -582,7 +582,7 @@ export default function AdminEProductsPage() {
           <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setIsTripayInfoOpen(false)} className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" />
             <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 sm:p-8 text-center overflow-hidden">
-              <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-indigo-500 to-blue-500"></div>
+              <div className="absolute top-0 left-0 right-0 h-2 bg-indigo-500 hover:bg-indigo-600"></div>
               
               <div className="flex items-start justify-between mb-5">
                 <div className="flex items-center gap-3">
@@ -590,7 +590,7 @@ export default function AdminEProductsPage() {
                     <AlertCircle size={24} />
                   </div>
                   <div>
-                    <h3 className="text-lg font-black text-slate-900">Kebijakan Harga Tripay</h3>
+                    <h3 className="text-lg font-bold text-slate-900">Kebijakan Harga Tripay</h3>
                     <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mt-0.5">Payment Gateway Rules</p>
                   </div>
                 </div>
@@ -608,7 +608,7 @@ export default function AdminEProductsPage() {
                   <div className="text-left">
                     <p className="text-sm font-bold text-slate-900">Virtual Account & Alfamart/Indomaret</p>
                     <p className="text-xs text-slate-500 mt-1 mb-2">BCA, BNI, BRI, Mandiri, Alfamart, Indomaret.</p>
-                    <span className="inline-block bg-slate-200 text-slate-700 text-[10px] font-black px-2.5 py-1 rounded-md">Minimal Harga: Rp 10.000</span>
+                    <span className="inline-block bg-slate-200 text-slate-700 text-[10px] font-bold px-2.5 py-1 rounded-md">Minimal Harga: Rp 10.000</span>
                   </div>
                 </div>
 
@@ -618,7 +618,7 @@ export default function AdminEProductsPage() {
                   <div className="text-left">
                     <p className="text-sm font-bold text-slate-900">E-Wallet & QRIS</p>
                     <p className="text-xs text-slate-500 mt-1 mb-2">OVO, DANA, ShopeePay, dan QRIS All Payment.</p>
-                    <span className="inline-block bg-indigo-200 text-indigo-800 text-[10px] font-black px-2.5 py-1 rounded-md">Minimal Harga: Rp 1.000</span>
+                    <span className="inline-block bg-indigo-200 text-indigo-800 text-[10px] font-bold px-2.5 py-1 rounded-md">Minimal Harga: Rp 1.000</span>
                   </div>
                 </div>
 
@@ -628,7 +628,7 @@ export default function AdminEProductsPage() {
                   <div className="text-left">
                     <p className="text-sm font-bold text-slate-900">Gerai Alfamidi</p>
                     <p className="text-xs text-slate-500 mt-1 mb-2">Khusus pembayaran melalui kasir Alfamidi.</p>
-                    <span className="inline-block bg-emerald-200 text-emerald-800 text-[10px] font-black px-2.5 py-1 rounded-md">Minimal Harga: Rp 5.000</span>
+                    <span className="inline-block bg-emerald-200 text-emerald-800 text-[10px] font-bold px-2.5 py-1 rounded-md">Minimal Harga: Rp 5.000</span>
                   </div>
                 </div>
               </div>
@@ -660,32 +660,32 @@ export default function AdminEProductsPage() {
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
               className="relative w-full max-w-lg overflow-hidden"
             >
-              <div className="bg-white/95 backdrop-blur-xl rounded-[2rem] shadow-[0_25px_80px_rgba(0,0,0,0.25)] border border-white/30">
-                <div className="h-1.5 bg-gradient-to-r from-indigo-500 via-violet-500 to-purple-500 rounded-t-[2rem]" />
+              <div className="bg-white/95 backdrop-blur-xl rounded-2xl shadow-[0_25px_80px_rgba(0,0,0,0.25)] border border-white/30">
+                <div className="h-1.5 bg-indigo-500 rounded-t-2xl hover:bg-indigo-600" />
                 
                 {/* ═══ MODE: KONFIRMASI / STATS ═══ */}
                 {broadcastMode === 'confirm' && (
                   <div className="p-8">
                     <div className="text-center mb-6">
-                      <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-[0_8px_30px_rgba(99,102,241,0.4)]">
+                      <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-indigo-500 flex items-center justify-center shadow-[0_8px_30px_rgba(99,102,241,0.4)] hover:bg-indigo-600">
                         <Mail size={28} className="text-white" />
                       </div>
-                      <h3 className="text-2xl font-black text-slate-900 tracking-tight">Dashboard Broadcast</h3>
+                      <h3 className="text-2xl font-bold text-slate-900 tracking-tight">Dashboard Broadcast</h3>
                       <p className="text-xs text-slate-500 mt-2 line-clamp-1">{broadcastTarget?.title}</p>
                     </div>
 
                     {/* Stats Grid */}
                     <div className="grid grid-cols-3 gap-3 mb-6">
                       <div className="bg-slate-50 rounded-xl p-3 text-center border border-slate-100">
-                        <p className="text-xl font-black text-slate-700">{broadcastStats.total || '-'}</p>
+                        <p className="text-xl font-bold text-slate-700">{broadcastStats.total || '-'}</p>
                         <p className="text-[10px] font-bold text-slate-400 uppercase mt-1">Total Target</p>
                       </div>
                       <div className="bg-emerald-50 rounded-xl p-3 text-center border border-emerald-100">
-                        <p className="text-xl font-black text-emerald-600">{broadcastStats.sent}</p>
+                        <p className="text-xl font-bold text-emerald-600">{broadcastStats.sent}</p>
                         <p className="text-[10px] font-bold text-emerald-500 uppercase mt-1">Terkirim</p>
                       </div>
                       <div className="bg-amber-50 rounded-xl p-3 text-center border border-amber-100">
-                        <p className="text-xl font-black text-amber-600">{broadcastStats.pending}</p>
+                        <p className="text-xl font-bold text-amber-600">{broadcastStats.pending}</p>
                         <p className="text-[10px] font-bold text-amber-500 uppercase mt-1">Pending</p>
                       </div>
                     </div>
@@ -704,7 +704,7 @@ export default function AdminEProductsPage() {
                           <label className="block text-xs font-bold text-indigo-900">
                             Jumlah email yang ingin dikirim sekarang:
                           </label>
-                          <span className="text-[10px] font-black text-white bg-indigo-500 px-2 py-0.5 rounded-full">
+                          <span className="text-[10px] font-bold text-white bg-indigo-500 px-2 py-0.5 rounded-full">
                             Sisa Kuota Hari Ini: {Math.max(0, broadcastStats.daily_limit - broadcastStats.sent_today)}
                           </span>
                         </div>
@@ -782,7 +782,7 @@ export default function AdminEProductsPage() {
                                   <p className="text-xs font-bold text-slate-800 truncate">{r.user?.name || '-'}</p>
                                   <p className="text-[10px] text-slate-400 truncate">{r.user?.email || '-'}</p>
                                 </div>
-                                <span className={`text-[10px] font-black px-2.5 py-1 rounded-full whitespace-nowrap ${
+                                <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap ${
                                   r.status === 'sent' ? 'bg-emerald-100 text-emerald-600' :
                                   r.status === 'failed' ? 'bg-red-100 text-red-600' :
                                   'bg-amber-100 text-amber-600'
@@ -824,7 +824,7 @@ export default function AdminEProductsPage() {
                         Tutup
                       </button>
                       {broadcastStats.pending > 0 && (
-                        <button onClick={executeBroadcast} className="flex-1 py-3.5 text-sm font-black text-white bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 rounded-xl transition-all shadow-[0_4px_20px_rgba(99,102,241,0.4)] flex items-center justify-center gap-2">
+                        <button onClick={executeBroadcast} className="flex-1 py-3.5 text-sm font-bold text-white bg-indigo-600 rounded-xl transition-all shadow-[0_4px_20px_rgba(99,102,241,0.4)] flex items-center justify-center gap-2 hover:bg-indigo-700">
                           <Send size={16} /> Kirim Sekarang
                         </button>
                       )}
@@ -837,22 +837,22 @@ export default function AdminEProductsPage() {
                   <div className="p-8">
                     <div className="text-center mb-8">
                       <div className="relative w-16 h-16 mx-auto mb-5">
-                        <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 animate-pulse shadow-[0_8px_30px_rgba(99,102,241,0.4)]" />
+                        <div className="absolute inset-0 rounded-2xl bg-indigo-500 animate-pulse shadow-[0_8px_30px_rgba(99,102,241,0.4)] hover:bg-indigo-600" />
                         <div className="absolute inset-0 flex items-center justify-center">
                           <Send size={28} className="text-white animate-bounce" />
                         </div>
                       </div>
-                      <h3 className="text-2xl font-black text-slate-900 tracking-tight">Memproses Antrean...</h3>
+                      <h3 className="text-2xl font-bold text-slate-900 tracking-tight">Memproses Antrean...</h3>
                       <p className="text-xs text-slate-500 mt-2">Sedang memproses {sendLimit} email</p>
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 mb-6">
                       <div className="bg-emerald-50 rounded-xl p-4 text-center border border-emerald-100">
-                        <p className="text-3xl font-black text-emerald-600">{broadcastStats.sent}</p>
+                        <p className="text-3xl font-bold text-emerald-600">{broadcastStats.sent}</p>
                         <p className="text-[10px] font-bold text-emerald-500 uppercase mt-1">Total Terkirim</p>
                       </div>
                       <div className="bg-amber-50 rounded-xl p-4 text-center border border-amber-100">
-                        <p className="text-3xl font-black text-amber-600">{broadcastStats.pending}</p>
+                        <p className="text-3xl font-bold text-amber-600">{broadcastStats.pending}</p>
                         <p className="text-[10px] font-bold text-amber-500 uppercase mt-1">Sisa Antrean</p>
                       </div>
                     </div>
@@ -866,12 +866,12 @@ export default function AdminEProductsPage() {
                 {/* ═══ MODE: SELESAI ═══ */}
                 {broadcastMode === 'done' && (
                   <div className="p-8 text-center">
-                    <div className="w-20 h-20 mx-auto mb-5 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center shadow-[0_8px_30px_rgba(16,185,129,0.4)]">
+                    <div className="w-20 h-20 mx-auto mb-5 rounded-2xl bg-emerald-400 flex items-center justify-center shadow-[0_8px_30px_rgba(16,185,129,0.4)] hover:bg-emerald-500">
                       <CheckCircle2 size={40} className="text-white" />
                     </div>
-                    <h3 className="text-2xl font-black text-slate-900 tracking-tight mb-2">Tugas Selesai!</h3>
+                    <h3 className="text-2xl font-bold text-slate-900 tracking-tight mb-2">Tugas Selesai!</h3>
                     <p className="text-sm text-slate-500 mb-6">Semua email dalam sesi ini telah diproses.</p>
-                    <button onClick={closeBroadcastModal} className="w-full py-3.5 text-sm font-black text-white bg-gradient-to-r from-emerald-500 to-teal-500 rounded-xl transition-all shadow-[0_4px_20px_rgba(16,185,129,0.3)]">
+                    <button onClick={closeBroadcastModal} className="w-full py-3.5 text-sm font-bold text-white bg-emerald-500 rounded-xl transition-all shadow-[0_4px_20px_rgba(16,185,129,0.3)] hover:bg-emerald-600">
                       Selesai
                     </button>
                   </div>

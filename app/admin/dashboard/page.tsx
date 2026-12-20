@@ -76,7 +76,7 @@ export default function AdminDashboardPage() {
           if (wdJson.success) setWdStats(wdJson.data);
         }
 
-      } catch (error) {
+      } catch {
         toast.error("Terjadi kesalahan jaringan.");
       } finally {
         setLoading(false);
@@ -111,7 +111,7 @@ export default function AdminDashboardPage() {
     <div className="space-y-6 md:space-y-8 animate-in fade-in duration-500 px-2 sm:px-0 pb-20">
       
       <div className="mt-2 md:mt-0">
-        <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">Selamat Datang, {stats.user_name || localName || (stats.is_creator ? 'Kreator' : 'Admin')}! 👋</h1>
+        <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">Selamat Datang, {stats.user_name || localName || (stats.is_creator ? 'Kreator' : 'Admin')}! 👋</h1>
         <p className="text-xs md:text-sm font-medium text-slate-500 mt-1">Berikut adalah ringkasan performa Amania saat ini.</p>
       </div>
 
@@ -154,7 +154,7 @@ export default function AdminDashboardPage() {
               </div>
               <div className="min-w-0">
                 <p className="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5 md:mb-1 truncate">{stat.title}</p>
-                <h3 className="text-lg md:text-2xl font-black text-slate-900 truncate">{stat.value}</h3>
+                <h3 className="text-lg md:text-2xl font-bold text-slate-900 truncate">{stat.value}</h3>
                 {stat.note && (
                   <p className="text-[9px] md:text-[10px] font-bold text-slate-500 mt-1">{stat.note}</p>
                 )}
@@ -313,8 +313,8 @@ export default function AdminDashboardPage() {
 
           {/* WITHDRAWAL SHORTCUT */}
           {wdStats && (
-            <div className="bg-gradient-to-br from-indigo-600 to-indigo-800 rounded-xl md:rounded-2xl shadow-lg p-5 md:p-6 relative overflow-hidden text-white">
-              <div className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/4 w-32 h-32 bg-white/10 rounded-full blur-2xl"></div>
+            <div className="bg-indigo-600 rounded-xl md:rounded-2xl shadow-lg p-5 md:p-6 relative overflow-hidden text-white hover:bg-indigo-700">
+              <div className="hidden absolute top-0 right-0 -translate-y-1/2 translate-x-1/4 w-32 h-32 bg-white/10 rounded-full blur-2xl"></div>
               <div className="relative z-10 flex justify-between items-center mb-1">
                 <h3 className="text-sm md:text-base font-bold text-indigo-50">Keuangan</h3>
                 <Link href="/admin/withdrawals" className="p-2 bg-white/10 hover:bg-white/20 rounded-lg transition-colors">
@@ -325,12 +325,12 @@ export default function AdminDashboardPage() {
                 {stats.is_creator ? (
                   <>
                     <p className="text-[10px] md:text-xs font-medium text-indigo-200">Saldo Bisa Ditarik</p>
-                    <p className="text-2xl font-black mt-1">Rp {wdStats.available_balance?.toLocaleString('id-ID') || 0}</p>
+                    <p className="text-2xl font-bold mt-1">Rp {wdStats.available_balance?.toLocaleString('id-ID') || 0}</p>
                   </>
                 ) : (
                   <>
                     <p className="text-[10px] md:text-xs font-medium text-indigo-200">Permohonan Penarikan</p>
-                    <p className="text-2xl font-black mt-1">{wdStats.total_pending_requests || 0} Antrean</p>
+                    <p className="text-2xl font-bold mt-1">{wdStats.total_pending_requests || 0} Antrean</p>
                   </>
                 )}
               </div>
@@ -339,7 +339,7 @@ export default function AdminDashboardPage() {
 
           {/* STATUS SYSTEM */}
           <div className="bg-slate-900 rounded-xl md:rounded-2xl border border-slate-800 shadow-lg p-5 md:p-6 relative overflow-hidden">
-            <div className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/4 w-24 h-24 md:w-32 md:h-32 bg-indigo-500/20 rounded-full blur-2xl"></div>
+            <div className="hidden absolute top-0 right-0 -translate-y-1/2 translate-x-1/4 w-24 h-24 md:w-32 md:h-32 bg-indigo-500/20 rounded-full blur-2xl"></div>
             <h3 className="text-xs md:text-sm font-bold text-white mb-2 relative z-10">Status Sistem Amania</h3>
             <div className="flex items-center gap-2 mb-3 md:mb-4 relative z-10">
               <span className="relative flex h-2 w-2 md:h-2.5 md:w-2.5">

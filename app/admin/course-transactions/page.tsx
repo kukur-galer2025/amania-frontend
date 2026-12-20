@@ -2,15 +2,19 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { 
-  CheckCircle2, Clock, XCircle, Search, FileSpreadsheet, 
-  Receipt, ArrowUpRight, ChevronDown, Download, AlertCircle,
-  GraduationCap, TrendingUp, User, Calendar, CreditCard, Eye, Hash, X, Loader2
+import {
+  CheckCircle2, Clock, XCircle, Search, Receipt, AlertCircle, GraduationCap, TrendingUp, User, CreditCard, Eye, Hash, X, Loader2
 } from 'lucide-react';
 import { AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { apiFetch } from '@/app/utils/api';
 import { safeStorage } from '@/app/utils/safeStorage';
+
+const PAID_STATUSES = ['paid', 'settled', 'verified', 'berhasil', 'lunas'];
+
+const UNPAID_STATUSES = ['unpaid', 'pending', 'menunggu'];
+
+const EXPIRED_STATUSES = ['expired', 'failed', 'cancelled', 'gagal'];
 
 export default function AdminCourseTransactionsPage() {
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -41,8 +45,6 @@ export default function AdminCourseTransactionsPage() {
   }, []);
 
   const [creatorsList, setCreatorsList] = useState<{id: number; name: string}[]>([]);
-
-  const STORAGE_URL = process.env.NEXT_PUBLIC_STORAGE_URL || 'http://127.0.0.1:8000/storage';
 
   const fetchData = async () => {
     setLoading(true);
@@ -78,7 +80,7 @@ export default function AdminCourseTransactionsPage() {
       } else {
         toast.error(json.message || "Gagal mengupdate transaksi.", { id: tid });
       }
-    } catch (error) {
+    } catch {
       toast.error("Terjadi kesalahan sistem.", { id: tid });
     } finally {
       setActionLoadingId(null);
@@ -103,7 +105,7 @@ export default function AdminCourseTransactionsPage() {
       setSelectedDetailId(null);
       setRejectingId(null);
       setRejectReason('');
-    } catch (error) {
+    } catch {
       toast.error('Gagal menolak transaksi.');
     } finally {
       setActionLoadingId(null);
@@ -153,9 +155,6 @@ export default function AdminCourseTransactionsPage() {
   });
 
   // 🔥 Stats dihitung realtime dari data yang sudah difilter
-  const PAID_STATUSES = ['paid', 'settled', 'verified', 'berhasil', 'lunas'];
-  const UNPAID_STATUSES = ['unpaid', 'pending', 'menunggu'];
-  const EXPIRED_STATUSES = ['expired', 'failed', 'cancelled', 'gagal'];
 
   const liveStats = useMemo(() => {
     const paid = filteredTransactions.filter(t => PAID_STATUSES.includes((t.status || '').toLowerCase()));
@@ -175,10 +174,10 @@ export default function AdminCourseTransactionsPage() {
       {/* HEADER */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-50 text-indigo-600 rounded-md text-[10px] font-black uppercase tracking-widest mb-3">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-50 text-indigo-600 rounded-md text-[10px] font-bold uppercase tracking-widest mb-3">
             <Receipt size={12} /> Kursus Online
           </div>
-          <h1 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight">Transaksi Kursus</h1>
+          <h1 className="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">Transaksi Kursus</h1>
           <p className="text-sm text-slate-500 mt-1">Riwayat pembelian kursus online oleh pengguna.</p>
         </div>
         <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto shrink-0">
@@ -252,7 +251,7 @@ export default function AdminCourseTransactionsPage() {
               </div>
               <div>
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{s.label}</p>
-                <p className={`text-lg font-black ${s.color}`}>{s.value}</p>
+                <p className={`text-lg font-bold ${s.color}`}>{s.value}</p>
               </div>
             </div>
           );
@@ -260,19 +259,19 @@ export default function AdminCourseTransactionsPage() {
       </div>
 
       {/* TABLE */}
-      <div className="bg-white border border-slate-200 rounded-[1.5rem] shadow-sm overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm whitespace-nowrap">
             <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500">
               <tr>
-                <th className="px-6 py-5 font-black uppercase tracking-widest text-[10px]">Invoice</th>
-                <th className="px-6 py-5 font-black uppercase tracking-widest text-[10px]">Pengguna</th>
-                <th className="px-6 py-5 font-black uppercase tracking-widest text-[10px]">Kursus</th>
-                {isMounted && isAdmin && <th className="px-6 py-5 font-black uppercase tracking-widest text-[10px]">Kreator</th>}
-                <th className="px-6 py-5 font-black uppercase tracking-widest text-[10px]">Total</th>
-                <th className="px-6 py-5 font-black uppercase tracking-widest text-[10px]">Status</th>
-                <th className="px-6 py-5 font-black uppercase tracking-widest text-[10px]">Tanggal</th>
-                <th className="px-6 py-5 font-black uppercase tracking-widest text-[10px] text-right">Aksi</th>
+                <th className="px-6 py-5 font-bold uppercase tracking-widest text-[10px]">Invoice</th>
+                <th className="px-6 py-5 font-bold uppercase tracking-widest text-[10px]">Pengguna</th>
+                <th className="px-6 py-5 font-bold uppercase tracking-widest text-[10px]">Kursus</th>
+                {isMounted && isAdmin && <th className="px-6 py-5 font-bold uppercase tracking-widest text-[10px]">Kreator</th>}
+                <th className="px-6 py-5 font-bold uppercase tracking-widest text-[10px]">Total</th>
+                <th className="px-6 py-5 font-bold uppercase tracking-widest text-[10px]">Status</th>
+                <th className="px-6 py-5 font-bold uppercase tracking-widest text-[10px]">Tanggal</th>
+                <th className="px-6 py-5 font-bold uppercase tracking-widest text-[10px] text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -327,11 +326,11 @@ export default function AdminCourseTransactionsPage() {
                             </div>
                             <div className="flex items-center justify-between text-xs mt-0.5 pt-0.5 border-t border-slate-100">
                               <span className="text-emerald-600/80 font-bold">Hasil 70%:</span>
-                              <span className="text-emerald-600 font-black">{formatRupiah(Number(trx.amount) * 0.7)}</span>
+                              <span className="text-emerald-600 font-bold">{formatRupiah(Number(trx.amount) * 0.7)}</span>
                             </div>
                           </div>
                         ) : (
-                          <span className={`font-black ${trx.amount === 0 ? 'text-emerald-600' : 'text-slate-800'}`}>
+                          <span className={`font-bold ${trx.amount === 0 ? 'text-emerald-600' : 'text-slate-800'}`}>
                             {formatRupiah(trx.amount)}
                           </span>
                         )}
@@ -405,7 +404,7 @@ export default function AdminCourseTransactionsPage() {
               <div className="p-5 md:p-6 overflow-y-auto flex-1 space-y-5 md:space-y-6 custom-scrollbar">
                 
                 <div className="space-y-3">
-                  <h3 className="text-[10px] md:text-xs font-black text-slate-900 uppercase tracking-widest flex items-center gap-2 border-b border-slate-100 pb-2">
+                  <h3 className="text-[10px] md:text-xs font-bold text-slate-900 uppercase tracking-widest flex items-center gap-2 border-b border-slate-100 pb-2">
                     <GraduationCap size={14} className="text-indigo-500 md:w-4 md:h-4" /> Informasi Kursus
                   </h3>
                   <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 grid gap-4">
@@ -427,7 +426,7 @@ export default function AdminCourseTransactionsPage() {
                 </div>
 
                 <div className="space-y-3">
-                   <h3 className="text-[10px] md:text-xs font-black text-slate-900 uppercase tracking-widest flex items-center gap-2 border-b border-slate-100 pb-2">
+                   <h3 className="text-[10px] md:text-xs font-bold text-slate-900 uppercase tracking-widest flex items-center gap-2 border-b border-slate-100 pb-2">
                      <User size={14} className="text-blue-500 md:w-4 md:h-4" /> Data Pembeli
                    </h3>
                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4 bg-white px-2">
@@ -450,12 +449,12 @@ export default function AdminCourseTransactionsPage() {
 
                 {Number(selectedDetail.amount) > 0 && (
                   <div className="space-y-3">
-                    <h3 className="text-[10px] md:text-xs font-black text-slate-900 uppercase tracking-widest flex items-center gap-2 border-b border-slate-100 pb-2">
+                    <h3 className="text-[10px] md:text-xs font-bold text-slate-900 uppercase tracking-widest flex items-center gap-2 border-b border-slate-100 pb-2">
                       <CreditCard size={14} className="text-emerald-500 md:w-4 md:h-4" /> Detail Pembayaran
                     </h3>
                     <div className="bg-emerald-50/50 border border-emerald-100 rounded-xl p-4 flex items-center justify-between mb-2">
                        <span className="text-[10px] md:text-xs font-bold text-slate-600 uppercase tracking-wider">{!isAdmin ? 'Penghasilan Bersih (70%)' : 'Total Tagihan'}</span>
-                       <span className="text-base md:text-lg font-black text-emerald-700">{formatRupiah(!isAdmin ? (Number(selectedDetail.amount) * 0.7) : selectedDetail.amount)}</span>
+                       <span className="text-base md:text-lg font-bold text-emerald-700">{formatRupiah(!isAdmin ? (Number(selectedDetail.amount) * 0.7) : selectedDetail.amount)}</span>
                     </div>
 
                     <div>
@@ -465,7 +464,7 @@ export default function AdminCourseTransactionsPage() {
                            onClick={() => setProofImage(selectedDetail.payment_proof)}
                            className="relative w-full h-32 md:h-48 bg-slate-100 rounded-xl overflow-hidden cursor-pointer border border-slate-200 group"
                         >
-                           <img loading="lazy" src={selectedDetail.payment_proof} alt="Bukti Bayar" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                           <img loading="lazy" src={selectedDetail.payment_proof} alt="Bukti Bayar" className="w-full h-full object-cover transition-transform duration-500" />
                            <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                              <span className="bg-white px-3 md:px-4 py-1.5 md:py-2 rounded-lg text-[10px] md:text-xs font-bold text-slate-900 flex items-center gap-1.5 md:gap-2 shadow-sm"><Eye size={14} className="md:w-4 md:h-4"/> Lihat Penuh</span>
                            </div>

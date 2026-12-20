@@ -1,956 +1,470 @@
 "use client";
-import { safeStorage } from '@/app/utils/safeStorage';
 
-import React, { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-// Framer Motion removed for performance — using CSS-only animations
-import {
-    ArrowLeft, Calendar, MapPin, Clock, ShieldCheck,
-    User, Share2, Ticket, AlertCircle, Loader2, CheckCircle2,
-    Gem, Image as ImageIcon, BookOpen, Video, FileText, Lock, Briefcase,
-    DownloadCloud, Sparkles, Info, Tag, ArrowRight, Users, Award, Zap,
-    X, Link as LinkIcon, CalendarHeart
-} from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  ArrowRight, Award, BadgeCheck, CalendarDays, Check, CheckCircle2, Clock, DownloadCloud, FileText, Gem,
+  Link as LinkIcon, Lock, MapPin, Minus, Share2, ShieldCheck, Ticket, Users, Video, X,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
+
 import { apiFetch } from '@/app/utils/api';
+import { safeStorage } from '@/app/utils/safeStorage';
+import { rememberRedirect } from '@/app/utils/authRedirect';
+import { LoadError } from '@/app/components/AuthGate';
+import RichText from '@/app/components/ui/RichText';
+import AdSlot from '@/app/components/ads/AdSlot';
+import { Cover, EventDateArt, EventPhaseBadge } from '@/app/components/ui/cards';
+import { Badge, Breadcrumbs, Button, ButtonLink, Container, EmptyState, Eyebrow, Skeleton, StrikePrice, buttonClass } from '@/app/components/ui/primitives';
+import { avatarFallback, avatarUrl, cx, eventPhase, fmtDate, fmtTime, mediaUrl, parseDate, priceLabel, rupiah, stripHtml } from '@/app/components/ui/format';
 
-// ─────────────────────────────────────────────────────────────────────────────
-// processQuillHtml — v3
-// ─────────────────────────────────────────────────────────────────────────────
+type Tier = 'basic' | 'premium';
+type Access = 'all' | 'premium' | 'none' | string | null | undefined;
 
-const BASE_P_STYLE =
-    'margin:0;padding:0;line-height:1.7;overflow-wrap:break-word;word-break:normal;hyphens:none;-webkit-hyphens:none;';
-
-const WC = 'a-zA-Z\\u00C0-\\u024F\\u1E00-\\u1EFF0-9';
-
-const IC =
-    '(?:<\\/(?:span|strong|em|b|i|u|s|code|a|mark|sup|sub)[^>]*>\\s*)*';
-
-const IO =
-    '(?:\\s*<(?:span|strong|em|b|i|u|s|code|a|mark|sup|sub)[^>]*>)*';
-
-const processQuillHtml = (html: string): string => {
-    if (!html) return '';
-
-    let r = html.replace(/\r\n?/g, '\n');
-
-    r = r.replace(/[\u200B-\u200D\uFEFF]/g, '');
-    r = r.replace(/&shy;/gi, '');
-    r = r.replace(/&nbsp;/gi, ' ');
-
-    {
-        let prev = '';
-        while (prev !== r) {
-            prev = r;
-            r = r.replace(
-                new RegExp(
-                    `([${WC}])${IC}<\\/p>[ \\t\\n]*<p(?:\\s[^>]*)?>[ \\t\\n]*${IO}([${WC}])`,
-                    'g'
-                ),
-                '$1$2'
-            );
-        }
-    }
-
-    {
-        let prev = '';
-        while (prev !== r) {
-            prev = r;
-            r = r.replace(
-                new RegExp(
-                    `([${WC}])${IC}<br[ \\t]*\\/?>[ \\t\\n]*${IO}([${WC}])`,
-                    'g'
-                ),
-                '$1$2'
-            );
-        }
-    }
-
-    r = r.replace(
-        new RegExp(`([${WC}])[ \\t]*\\n+[ \\t]*([${WC}])`, 'g'),
-        '$1$2'
-    );
-
-    r = r.replace(/ {2,}/g, ' ');
-
-    r = r.replace(
-        /<p><\/p>/g,
-        `<p style="${BASE_P_STYLE}min-height:1.617em;"></p>`
-    );
-
-    r = r.replace(
-        /<p><br\s*\/?><\/p>/gi,
-        `<p style="${BASE_P_STYLE}min-height:1.617em;"><br></p>`
-    );
-
-    r = r.replace(/<p(\s[^>]*)?>/g, (_, attrs = '') => {
-        if (attrs.includes('style=')) {
-            return `<p${attrs.replace(/style="([^"]*)"/, `style="${BASE_P_STYLE}$1"`)}>`;
-        }
-        return `<p${attrs} style="${BASE_P_STYLE}">`;
-    });
-
-    return r.replace(/&nbsp;/g, ' ');
+type Speaker = { id: number; name: string; role?: string; photo?: string | null };
+type Material = { title: string; type?: string; access_tier?: string };
+type EventDetail = {
+  id: number;
+  slug: string;
+  title: string;
+  description?: string;
+  image?: string | null;
+  venue?: string;
+  start_time: string;
+  end_time: string;
+  quota: number;
+  basic_price: number;
+  premium_price?: number | null;
+  certificate_tier?: Access;
+  recording_tier?: Access;
+  organizer?: { name?: string; avatar?: string | null } | null;
+  speakers?: Speaker[];
+  materials?: Material[];
+  user_registration?: { tier?: string; status?: string } | null;
 };
 
-// ─────────────────────────────────────────────────────────────────────────────
-// HELPER CONVERT HTML TO PLAIN TEXT
-// ─────────────────────────────────────────────────────────────────────────────
-const stripHtmlToText = (html: string) => {
-    if (!html) return '';
-    let text = html.replace(/<br\s*[\/]?>/gi, '\n').replace(/<\/p>/gi, '\n\n');
-    text = text.replace(/<[^>]*>?/gm, '');
-    text = text.replace(/&nbsp;/g, ' ')
-        .replace(/&amp;/g, '&')
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/&quot;/g, '"')
-        .replace(/&#39;/g, "'")
-        .replace(/\s+/g, ' ');
-    return text.trim();
-};
+const hasAccess = (rule: Access, tier: Tier) => rule === 'all' || (rule === 'premium' && tier === 'premium');
 
-// ─────────────────────────────────────────────────────────────────────────────
-// HELPER ZONA WAKTU
-// ─────────────────────────────────────────────────────────────────────────────
-const parseSafeDate = (dateStr: string) => {
-    if (!dateStr) return new Date();
-    let safeStr = dateStr.replace(' ', 'T');
-    if (!safeStr.includes('Z') && !safeStr.includes('+')) {
-        safeStr += '+07:00';
-    }
-    return new Date(safeStr);
-};
-
-// ─────────────────────────────────────────────────────────────────────────────
+function useCountdown(start?: string) {
+  const [label, setLabel] = useState<string | null>(null);
+  useEffect(() => {
+    const target = parseDate(start)?.getTime();
+    if (!target) return;
+    const tick = () => {
+      const diff = target - Date.now();
+      if (diff <= 0) { setLabel(null); return; }
+      const d = Math.floor(diff / 86_400_000);
+      const h = Math.floor((diff / 3_600_000) % 24);
+      const m = Math.floor((diff / 60_000) % 60);
+      setLabel(d > 0 ? `${d} hari ${h} jam lagi` : h > 0 ? `${h} jam ${m} menit lagi` : `${m} menit lagi`);
+    };
+    tick();
+    const id = setInterval(tick, 60_000);
+    return () => clearInterval(id);
+  }, [start]);
+  return label;
+}
 
 export default function EventDetailClient({ slug }: { slug: string }) {
-    const router = useRouter();
-    const [eventData, setEventData] = useState<any>(null);
-    const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState<'desc' | 'curriculum'>('desc');
-    const [selectedTier, setSelectedTier] = useState<'basic' | 'premium'>('basic');
-    const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  const router = useRouter();
+  const [event, setEvent] = useState<EventDetail | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ok' | 'notfound' | 'error'>('loading');
+  const [reload, setReload] = useState(0);
+  const [tier, setTier] = useState<Tier>('basic');
+  const [loggedIn, setLoggedIn] = useState(false);
+  const [modal, setModal] = useState<'login' | 'registered' | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
 
-    // STATE HITUNG MUNDUR (COUNTDOWN)
-    const [timeLeft, setTimeLeft] = useState<string | null>(null);
+  useEffect(() => {
+    // Status login hanya bisa dibaca di browser.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLoggedIn(!!safeStorage.getItem('user') && !!safeStorage.getItem('token'));
+  }, []);
 
-    // STATE MODAL
-    const [showModal, setShowModal] = useState(false);
-    const [modalType, setModalType] = useState<'login' | 'registered'>('login');
+  useEffect(() => {
+    if (!slug) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await apiFetch(`/events/${slug}`);
+        const json = await res.json().catch(() => null);
+        if (cancelled) return;
+        if (res.ok && json?.success) { setEvent(json.data); setStatus('ok'); }
+        else setStatus(res.status === 404 || json?.success === false ? 'notfound' : 'error');
+      } catch {
+        if (!cancelled) setStatus('error');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [slug, reload]);
 
-    const userData =
-        typeof window !== 'undefined'
-            ? JSON.parse(safeStorage.getItem('user') || 'null')
-            : null;
-    const STORAGE_URL =
-        process.env.NEXT_PUBLIC_STORAGE_URL || 'http://127.0.0.1:8000/storage';
+  const countdown = useCountdown(event?.start_time);
 
-    useEffect(() => {
-        if (!slug) return;
-        const fetchEventDetail = async () => {
-            try {
-                const res = await apiFetch(`/events/${slug}`);
-                const json = await res.json();
-                if (res.ok && json.success) {
-                    setEventData(json.data);
-                } else {
-                    toast.error('Program tidak ditemukan.');
-                    router.push('/events');
-                }
-            } catch {
-                toast.error('Gagal memuat data program.');
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchEventDetail();
-    }, [slug, router]);
+  const downloadPoster = useCallback(async () => {
+    const url = mediaUrl(event?.image);
+    if (!url) return;
+    try {
+      const blob = await (await fetch(url, { mode: 'cors' })).blob();
+      const href = URL.createObjectURL(blob);
+      const a = Object.assign(document.createElement('a'), { href, download: `Poster-${event?.slug || 'Amania'}.jpg` });
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(href);
+      toast.success('Poster berhasil diunduh.');
+    } catch {
+      window.open(url, '_blank');
+    }
+  }, [event]);
 
-    // 🔥 EFEK COUNTDOWN (UPDATE SETIAP MENIT) 🔥
-    useEffect(() => {
-        if (!eventData?.start_time) return;
-
-        const updateTimer = () => {
-            const targetDate = parseSafeDate(eventData.start_time).getTime();
-            const now = new Date().getTime();
-            const diff = targetDate - now;
-
-            if (diff <= 0) {
-                setTimeLeft(null);
-                return;
-            }
-
-            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-            const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-            const minutes = Math.floor((diff / 1000 / 60) % 60);
-
-            if (days > 0) {
-                setTimeLeft(`${days} Hari ${hours} Jam Lagi`);
-            } else if (hours > 0) {
-                setTimeLeft(`${hours} Jam ${minutes} Mnt Lagi`);
-            } else {
-                setTimeLeft(`${minutes} Menit Lagi`);
-            }
-        };
-
-        updateTimer();
-        const intervalId = setInterval(updateTimer, 60000);
-
-        return () => clearInterval(intervalId);
-    }, [eventData?.start_time]);
-
-    const handleShare = () => setIsShareModalOpen(true);
-    const handleCopyLink = () => {
-        navigator.clipboard.writeText(window.location.href);
-        toast.success('Link disalin ke clipboard!');
-    };
-
-    const handleDownloadBanner = async () => {
-        if (!eventData?.image) return;
-        const imgUrl = `${STORAGE_URL}/${eventData.image}`;
-        try {
-            const response = await fetch(imgUrl, { mode: 'cors' });
-            const blob = await response.blob();
-            const url = window.URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `Poster-${eventData.slug || 'Amania'}.jpg`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            window.URL.revokeObjectURL(url);
-            toast.success('Poster berhasil diunduh!');
-        } catch {
-            window.open(imgUrl, '_blank');
-        }
-    };
-
-    const handleProceedToCheckout = () => {
-        // 1. Cek apakah user sudah login
-        if (!userData) {
-            setModalType('login');
-            setShowModal(true);
-            return;
-        }
-
-        // 2. Cek apakah user sudah punya tiket (dari Backend)
-        if (eventData?.user_registration) {
-            setModalType('registered');
-            setShowModal(true);
-            return;
-        }
-
-        // 3. Cek sisa kuota
-        if (eventData.quota <= 0) {
-            toast.error('Maaf, kuota untuk program ini sudah habis.');
-            return;
-        }
-
-        toast.loading('Mengarahkan ke pembayaran...', { duration: 1500 });
-        router.push(`/checkout?slug=${slug}&tier=${selectedTier}`);
-    };
-
-    if (loading)
-        return (
-            <div className="min-h-[60vh] flex flex-col items-center justify-center gap-5 w-full">
-                <div className="animate-spin" style={{ animationDuration: '1.2s' }}>
-                    <Loader2 size={48} className="text-indigo-600 dark:text-indigo-400" />
-                </div>
-                <p className="text-slate-400 dark:text-slate-400 font-bold uppercase tracking-[0.2em] text-xs">
-                    Menyiapkan Ruang Kelas
-                </p>
-            </div>
-        );
-
-    if (!eventData)
-        return (
-            <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 text-center w-full px-4">
-                <div className="w-20 h-20 bg-rose-100 text-rose-500 rounded-full flex items-center justify-center mb-2">
-                    <AlertCircle size={36} />
-                </div>
-                <h2 className="text-2xl font-black text-slate-900 dark:text-white">Program Tidak Ditemukan</h2>
-                <p className="text-slate-500 dark:text-slate-400 text-sm max-w-sm mb-4">
-                    Program yang Anda cari mungkin sudah dihapus atau tautan tidak valid.
-                </p>
-                <Link
-                    href="/events"
-                    className="px-8 py-3.5 bg-slate-900 text-white rounded-xl font-bold hover:bg-indigo-600"
-                >
-                    Kembali ke Katalog
-                </Link>
-            </div>
-        );
-
-    const isFree = eventData.basic_price === 0;
-
-    const eventDate = parseSafeDate(eventData.start_time);
-    const isPast = parseSafeDate(eventData.end_time) < new Date();
-
-    const isSuperadmin = true;
-    const organizerName = eventData.organizer?.name || 'Amania Official';
-    const organizerAvatar = eventData.organizer?.avatar
-        ? `${STORAGE_URL}/${eventData.organizer.avatar}`
-        : null;
-
-    const formatTimeRange = (start: string, end: string) => {
-        if (!start || !end) return '';
-        try {
-            const startDate = parseSafeDate(start);
-            const endDate = parseSafeDate(end);
-
-            const startTimeStr = startDate.toLocaleTimeString('id-ID', {
-                hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta'
-            });
-            const endTimeStr = endDate.toLocaleTimeString('id-ID', {
-                hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta'
-            });
-
-            return `${startTimeStr.replace(/\./g, ':')} - ${endTimeStr.replace(/\./g, ':')}`;
-        } catch {
-            return '';
-        }
-    };
-
-    const processedDescription = processQuillHtml(eventData.description || '');
-
+  if (status === 'loading') return <DetailSkeleton />;
+  if (status === 'error') return <Container className="py-16"><LoadError title="Detail event belum bisa dimuat" onRetry={() => { setStatus('loading'); setReload((n) => n + 1); }} /></Container>;
+  if (status === 'notfound' || !event) {
     return (
-        <div className="w-full pb-32 lg:pb-16 selection:bg-indigo-200 selection:text-indigo-900 dark:selection:text-indigo-100 font-sans">
-
-            {/* ── TOP ACTION BAR ─────────────────────────────────────────────────── */}
-            <div className="flex items-center justify-between mb-4 md:mb-6">
-                <Link
-                    href="/events"
-                    className="group flex items-center gap-2.5 text-slate-700 dark:text-slate-300 font-bold text-sm hover:text-indigo-600 dark:text-indigo-400"
-                >
-                    <div className="p-1.5 bg-slate-100 dark:bg-slate-700/50 rounded-full group-hover:bg-indigo-100 dark:hover:bg-indigo-900">
-                        <ArrowLeft size={16} />
-                    </div>
-                    <span>Katalog Program</span>
-                </Link>
-                <button
-                    onClick={handleShare}
-                    className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/20 text-indigo-600 dark:text-indigo-400 rounded-full text-xs font-bold hover:bg-indigo-600 hover:text-white"
-                >
-                    <Share2 size={14} />
-                    <span>Bagikan</span>
-                </button>
-            </div>
-
-            {/* ── HERO ─────────────────────────────────────────────────────────────── */}
-            <div className="relative w-full">
-                <div className="max-w-7xl mx-auto px-0 sm:px-0">
-                    <div className="relative aspect-square sm:aspect-[21/9] w-full sm:rounded-2xl group bg-slate-900">
-                        {eventData.image ? (
-                            <img
-                                src={`${STORAGE_URL}/${eventData.image}`}
-                                alt="Banner"
-                                className="w-full h-full object-cover opacity-80 sm:rounded-2xl"
-                                onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                            />
-                        ) : (
-                            <div className="w-full h-full bg-slate-900 flex items-center justify-center sm:rounded-2xl">
-                                <ImageIcon size={64} className="text-slate-700 dark:text-slate-300" />
-                            </div>
-                        )}
-                        <div className="absolute inset-0 bg-slate-950/60 sm:rounded-2xl" />
-                        <div className="absolute bottom-0 left-0 p-6 sm:p-10 md:p-12 w-full">
-                            <div className="space-y-4 max-w-4xl">
-                                <div className="flex flex-wrap gap-2 mb-2">
-                                    <span className="px-3 py-1.5 bg-white/20 dark:bg-slate-800/30 border border-slate-200/30 dark:border-slate-700/20 text-white rounded-full text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5">
-                                        <Sparkles size={12} className="text-amber-400" />
-                                        {eventData.certificate_tier !== 'none' ? 'Sertifikat Tersedia' : 'Amania Official'}
-                                    </span>
-                                    <span
-                                        className={`px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5 text-white ${isPast ? 'bg-rose-500 dark:bg-rose-600' : 'bg-emerald-500 dark:bg-emerald-600'
-                                            }`}
-                                    >
-                                        {isPast ? <AlertCircle size={12} /> : <CheckCircle2 size={12} />}
-                                        {isPast ? 'Program Selesai' : 'Pendaftaran Dibuka'}
-                                    </span>
-                                </div>
-                                <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black text-white leading-[1.15] tracking-tight">
-                                    {eventData.title}
-                                </h1>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* ── CONTENT ──────────────────────────────────────────────────────────── */}
-            <main className="max-w-7xl mx-auto mt-6 md:mt-10 grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-8 md:gap-10">
-
-                {/* LEFT COLUMN */}
-                <div className="space-y-8 order-2 lg:order-1 min-w-0 w-full">
-
-                    {/* Info Cards */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 md:gap-4">
-                        <div className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-[1.5rem] border border-slate-200 dark:border-slate-700/50 flex flex-col gap-1.5">
-                            <div className="w-8 h-8 rounded-full bg-indigo-50 dark:bg-indigo-500/10 flex items-center justify-center text-indigo-500 mb-1">
-                                <Calendar size={16} />
-                            </div>
-                            <p className="text-[10px] font-black text-slate-400 dark:text-slate-400 uppercase tracking-widest">Tanggal Pelaksanaan</p>
-                            <p className="text-sm font-bold text-slate-900 dark:text-white">
-                                {eventDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' })}
-                            </p>
-                        </div>
-                        <div className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-[1.5rem] border border-slate-200 dark:border-slate-700/50 flex flex-col gap-1.5">
-                            <div className="w-8 h-8 rounded-full bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center text-emerald-500 mb-1">
-                                <Clock size={16} />
-                            </div>
-                            <p className="text-[10px] font-black text-slate-400 dark:text-slate-400 uppercase tracking-widest">Waktu Akses</p>
-                            <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                                {formatTimeRange(eventData.start_time, eventData.end_time)} WIB
-                            </p>
-                        </div>
-                        <div className="bg-white dark:bg-[#111827] p-4 sm:p-5 rounded-[1.5rem] border border-slate-200 dark:border-slate-700/50 flex flex-col gap-1.5 sm:col-span-2 md:col-span-1">
-                            <div className="w-8 h-8 rounded-full bg-rose-50 dark:bg-rose-500/10 flex items-center justify-center text-rose-500 mb-1">
-                                <MapPin size={16} />
-                            </div>
-                            <p className="text-[10px] font-black text-slate-400 dark:text-slate-400 uppercase tracking-widest">Platform / Lokasi</p>
-                            <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{eventData.venue}</p>
-                        </div>
-                    </div>
-
-                    {/* Tab Content */}
-                    <div className="bg-white dark:bg-[#111827] rounded-[2rem] border border-slate-200 dark:border-slate-700/50 p-5 sm:p-8 w-full">
-                        <div className="flex gap-4 sm:gap-8 border-b border-slate-100 dark:border-slate-700/50 mb-8 overflow-x-auto">
-                            {(['desc', 'curriculum'] as const).map((tab) => (
-                                <button
-                                    key={tab}
-                                    onClick={() => setActiveTab(tab)}
-                                    className={`pb-4 text-sm font-black relative whitespace-nowrap px-1 ${activeTab === tab ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:text-slate-300'
-                                        }`}
-                                >
-                                    {tab === 'desc' ? 'Informasi Program' : 'Materi / Kurikulum'}
-                                    {activeTab === tab && (
-                                        <div className="absolute bottom-0 left-0 right-0 h-1 bg-indigo-600 rounded-t-full" />
-                                    )}
-                                </button>
-                            ))}
-                        </div>
-
-                        <div className="min-h-[300px] w-full">
-                            {activeTab === 'desc' ? (
-                                <div
-                                    key="desc"
-                                    className="w-full min-w-0 animate-fade-in"
-                                >
-                                    <div
-                                        className="q-content"
-                                        dangerouslySetInnerHTML={{ __html: processedDescription }}
-                                    />
-
-                                    {eventData.speakers && eventData.speakers.length > 0 && (
-                                        <div className="mt-10 pt-8 border-t border-slate-100 dark:border-slate-700/50">
-                                            <h3 className="text-lg font-black text-slate-900 dark:text-white mb-6 flex items-center gap-2">
-                                                <User size={20} className="text-indigo-500" /> Profil Instruktur
-                                            </h3>
-                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                                {eventData.speakers.map((spk: any) => (
-                                                    <div
-                                                        key={spk.id}
-                                                        className="flex items-start gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-[#111827] border border-slate-100 dark:border-slate-700/50 hover:border-indigo-200 dark:hover:border-indigo-700 group"
-                                                    >
-                                                        <img
-                                                            src={`${STORAGE_URL}/${spk.photo}`}
-                                                            alt={spk.name}
-                                                            className="w-14 h-14 rounded-full object-cover shrink-0 bg-slate-200"
-                                                            onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                                                        />
-                                                        <div className="flex-1 min-w-0 pt-0.5">
-                                                            <h4 className="text-sm font-bold text-slate-900 dark:text-white leading-snug group-hover:text-indigo-600 dark:text-indigo-400">{spk.name}</h4>
-                                                            <p className="text-[11px] md:text-xs font-medium text-slate-500 dark:text-slate-400 flex items-start gap-1.5 mt-1 w-full leading-snug">
-                                                                <Briefcase size={12} className="text-indigo-400 shrink-0 mt-[2px]" />
-                                                                <span className="flex-1">{spk.role}</span>
-                                                            </p>
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            ) : (
-                                <div
-                                    key="curriculum"
-                                    className="space-y-4 animate-fade-in"
-                                >
-                                    {!eventData.materials || eventData.materials.length === 0 ? (
-                                        <div className="py-16 text-center border border-dashed border-slate-200 dark:border-slate-700/50 rounded-2xl bg-slate-50 dark:bg-[#111827]">
-                                            <BookOpen size={40} className="mx-auto text-slate-300 dark:text-slate-500 mb-4" />
-                                            <h4 className="text-base font-bold text-slate-900 dark:text-white mb-1">Materi Sedang Disusun</h4>
-                                            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-                                                Syllabus lengkap akan segera dipublikasikan menjelang pelaksanaan program.
-                                            </p>
-                                        </div>
-                                    ) : (
-                                        <>
-                                            <div className="bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/20 p-4 rounded-2xl mb-6 flex items-start gap-3">
-                                                <Info size={18} className="text-indigo-500 shrink-0 mt-0.5" />
-                                                <div>
-                                                    <p className="text-xs md:text-sm font-bold text-indigo-900 dark:text-indigo-300 mb-1">Daftar Kurikulum</p>
-                                                    <p className="text-[11px] md:text-xs text-indigo-700 dark:text-indigo-400 leading-relaxed">
-                                                        Berikut adalah materi yang akan dibahas. Materi dengan label{' '}
-                                                        <strong>Premium</strong> hanya bisa diakses secara penuh oleh peserta
-                                                        Premium setelah acara berlangsung.
-                                                    </p>
-                                                </div>
-                                            </div>
-                                            {eventData.materials.map((mat: any, i: number) => (
-                                                <div
-                                                    key={i}
-                                                    className="flex items-center gap-4 p-5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 rounded-3xl hover:border-indigo-600 group"
-                                                >
-                                                    <div className="w-12 h-12 rounded-2xl bg-slate-50 dark:bg-[#111827] flex items-center justify-center text-slate-400 dark:text-slate-400 group-hover:bg-indigo-50 dark:hover:bg-indigo-500/10 group-hover:text-indigo-600 dark:text-indigo-400 shrink-0">
-                                                        {mat.type === 'video' ? <Video size={20} /> : <FileText size={20} />}
-                                                    </div>
-                                                    <div className="flex-1 min-w-0">
-                                                        <div className="flex items-center gap-2 mb-1 flex-wrap">
-                                                            <span className="text-[9px] font-black text-indigo-500 uppercase tracking-widest">
-                                                                Modul {i + 1}
-                                                            </span>
-                                                            {mat.access_tier === 'premium' ? (
-                                                                <span className="text-[8px] font-bold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded flex items-center gap-1">
-                                                                    <Gem size={8} /> PREMIUM ONLY
-                                                                </span>
-                                                            ) : (
-                                                                <span className="text-[8px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-100 px-1.5 py-0.5 rounded flex items-center gap-1">
-                                                                    <CheckCircle2 size={8} /> BASIC
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                        <h4 className="text-sm font-bold text-slate-900 dark:text-white line-clamp-2">{mat.title}</h4>
-                                                    </div>
-                                                    <Lock size={16} className="text-slate-300 dark:text-slate-500 hidden sm:block shrink-0" />
-                                                </div>
-                                            ))}
-                                        </>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                </div>
-
-                {/* RIGHT COLUMN */}
-                <div className="order-1 lg:order-2 w-full flex flex-col gap-6">
-
-                    {/* 🔥 POSISI BARU: POSTER EVENT DI ATAS KOTAK TIKET 🔥 */}
-                    {eventData.image && (
-                        <div className="w-full bg-slate-900 rounded-2xl border-4 border-slate-200/50 dark:border-slate-700/300">
-                            <img
-                                src={`${STORAGE_URL}/${eventData.image}`}
-                                alt="Poster Program"
-                                className="w-full h-auto max-h-[400px] object-cover object-center rounded-xl"
-                                onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                            />
-                        </div>
-                    )}
-
-                    <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 rounded-2xl p-6 sm:p-8 relative">
-
-                        {/* WIDGET WAKTU TERSISA (Hitung Mundur) */}
-                        {timeLeft && !isPast && (
-                            <div className="mb-6 w-full flex items-center justify-between p-3.5 sm:p-4 rounded-2xl border bg-amber-50 border-amber-200 relative group">
-                                <div className="flex items-center gap-3 z-10">
-                                    <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 bg-amber-500 text-white">
-                                        <Clock size={18} />
-                                    </div>
-                                    <div>
-                                        <p className="text-[10px] text-amber-700/80 font-black uppercase tracking-[0.15em] mb-0.5">
-                                            Waktu Tersisa
-                                        </p>
-                                        <p className="text-xs sm:text-sm font-black text-amber-950 uppercase tracking-wide">
-                                            {timeLeft}
-                                        </p>
-                                    </div>
-                                </div>
-                                <div className="shrink-0 z-10">
-                                    <Zap size={24} className="text-amber-500 opacity-60" />
-                                </div>
-                            </div>
-                        )}
-
-                        <h3 className="text-xs font-black text-indigo-500 uppercase tracking-[0.2em] mb-6 flex items-center gap-2">
-                            <Ticket size={16} /> Pilih Tiket Akses
-                        </h3>
-
-                        <div className="space-y-4 mb-8">
-                            <button
-                                onClick={() => setSelectedTier('basic')}
-                                className={`w-full p-4 sm:p-5 rounded-2xl border-2 flex justify-between items-center text-left ${selectedTier === 'basic'
-                                        ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-500/10'
-                                        : 'border-slate-100 dark:border-slate-700/50 bg-white dark:bg-[#111827] hover:border-slate-300 dark:border-slate-600 opacity-70'
-                                    }`}
-                            >
-                                <div>
-                                    <p className={`text-[10px] font-black uppercase tracking-wider mb-1 flex items-center gap-1.5 ${selectedTier === 'basic' ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500 dark:text-slate-400'}`}>
-                                        <Tag size={12} /> Basic Pass
-                                    </p>
-                                    <p className={`text-xl font-black ${selectedTier === 'basic' ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-400'}`}>
-                                        {isFree ? 'GRATIS' : `Rp ${eventData.basic_price.toLocaleString('id-ID')}`}
-                                    </p>
-                                </div>
-                                <div className={`w-6 h-6 rounded-full flex items-center justify-center ${selectedTier === 'basic' ? 'bg-indigo-600 text-white' : 'border-2 border-slate-300 dark:border-slate-600'}`}>
-                                    {selectedTier === 'basic' && <CheckCircle2 size={14} className="text-white" strokeWidth={3} />}
-                                </div>
-                            </button>
-
-                            {eventData.premium_price > 0 && (
-                                <button
-                                    onClick={() => setSelectedTier('premium')}
-                                    className={`w-full p-4 sm:p-5 rounded-2xl border-2 flex justify-between items-center text-left ${selectedTier === 'premium'
-                                            ? 'border-amber-500 bg-amber-50 dark:bg-amber-500/10'
-                                            : 'border-slate-100 dark:border-slate-700/50 bg-white dark:bg-[#111827] hover:border-slate-300 dark:border-slate-600 opacity-70'
-                                        }`}
-                                >
-                                    <div>
-                                        <p className={`text-[10px] font-black uppercase tracking-wider mb-1 flex items-center gap-1.5 ${selectedTier === 'premium' ? 'text-amber-600' : 'text-slate-500 dark:text-slate-400'}`}>
-                                            <Gem size={12} /> Premium
-                                        </p>
-                                        <p className={`text-xl font-black ${selectedTier === 'premium' ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-400'}`}>
-                                            Rp {eventData.premium_price.toLocaleString('id-ID')}
-                                        </p>
-                                    </div>
-                                    <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${selectedTier === 'premium' ? 'border-amber-500 bg-amber-50 dark:bg-amber-500' : 'border-slate-300 dark:border-slate-600'}`}>
-                                        {selectedTier === 'premium' && <CheckCircle2 size={16} className="text-white" strokeWidth={3} />}
-                                    </div>
-                                </button>
-                            )}
-                        </div>
-
-                        <div className="hidden lg:block space-y-3 mb-8">
-                            <button
-                                onClick={handleProceedToCheckout}
-                                disabled={isPast || eventData.quota === 0}
-                                className={`w-full py-4 rounded-xl font-black text-sm transition-transform active:scale-[0.98] ${isPast || eventData.quota === 0
-                                        ? 'bg-slate-200 text-slate-500 dark:text-slate-400 cursor-not-allowed'
-                                        : selectedTier === 'premium'
-                                            ? 'bg-amber-500 hover:bg-amber-600 text-white'
-                                            : 'bg-slate-900 text-white hover:bg-indigo-600'
-                                    }`}
-                            >
-                                {isPast ? (
-                                    <span className="flex items-center justify-center gap-2"><AlertCircle size={16} /> PROGRAM SELESAI</span>
-                                ) : eventData.quota === 0 ? (
-                                    <span className="flex items-center justify-center gap-2"><AlertCircle size={16} /> KUOTA PENUH</span>
-                                ) : (
-                                    <span className="flex items-center justify-center gap-2">LANJUT KE PEMBAYARAN <ArrowRight size={16} /></span>
-                                )}
-                            </button>
-
-                            {/* TOMBOL UNDUH POSTER */}
-                            {eventData.image && (
-                                <button
-                                    onClick={handleDownloadBanner}
-                                    className="w-full py-3.5 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 text-slate-600 dark:text-slate-400 rounded-xl font-bold text-xs hover:border-indigo-500 hover:text-indigo-600 dark:text-indigo-400 flex items-center justify-center gap-2"
-                                >
-                                    <DownloadCloud size={16} /> Unduh Poster Program
-                                </button>
-                            )}
-                        </div>
-
-                        <div className="bg-slate-50 dark:bg-[#111827] p-4 rounded-2xl border border-slate-100 dark:border-slate-700/50 space-y-3 mb-6">
-                            <div className="flex items-center justify-between text-xs min-w-0">
-                                <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0 flex items-center gap-1.5"><Users size={14} className="text-slate-400 dark:text-slate-400" /> Sisa Kuota</span>
-                                <span className="font-bold text-slate-900 dark:text-white bg-white dark:bg-[#111827] px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700/50">
-                                    {eventData.quota === 0 ? 'Habis' : `${eventData.quota} Kursi`}
-                                </span>
-                            </div>
-                            <div className="flex items-center justify-between text-xs min-w-0">
-                                <span className="text-slate-500 dark:text-slate-400 font-semibold shrink-0 flex items-center gap-1.5"><Award size={14} className="text-slate-400 dark:text-slate-400" /> E-Certificate</span>
-                                <span className="font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-1 rounded-md border border-emerald-200">
-                                    {eventData.certificate_tier === 'none' ? 'Tidak Ada' : 'Tersedia'}
-                                </span>
-                            </div>
-                        </div>
-
-                        <div className="pt-6 border-t border-slate-100 dark:border-slate-700/50 flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-700/50 flex items-center justify-center overflow-hidden border border-slate-200 dark:border-slate-700/50 shrink-0">
-                                {organizerAvatar ? (
-                                    <img src={organizerAvatar} className="w-full h-full object-cover" alt="org" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-                                ) : (
-                                    <User size={20} className="text-slate-400 dark:text-slate-400" />
-                                )}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                                <p className="text-[9px] font-black text-slate-400 dark:text-slate-400 uppercase tracking-widest mb-0.5">Penyelenggara</p>
-                                <p className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1 truncate">
-                                    {organizerName}{' '}
-                                    {isSuperadmin && <ShieldCheck size={14} className="text-emerald-500 shrink-0" />}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </main>
-
-            <div className="fixed bottom-0 left-0 right-0 z-50 lg:hidden bg-white dark:bg-[#0f172a] border-t-2 border-slate-200 dark:border-slate-700">
-                <div className="px-4 py-3 sm:px-6 sm:py-4 max-w-7xl mx-auto flex items-center justify-between gap-4">
-                    <div className="shrink-0 min-w-0 max-w-[40%]">
-                        <p className="text-[9px] font-black text-slate-400 dark:text-slate-400 uppercase tracking-widest mb-0.5 truncate">
-                            {selectedTier === 'premium' ? 'Total (Premium)' : 'Total (Basic)'}
-                        </p>
-                        <p
-                            className={`text-lg sm:text-xl font-black tracking-tight leading-none truncate ${selectedTier === 'premium' ? 'text-amber-600' : isFree ? 'text-emerald-500' : 'text-slate-900 dark:text-white'
-                                }`}
-                        >
-                            {selectedTier === 'premium'
-                                ? `Rp ${eventData.premium_price.toLocaleString('id-ID')}`
-                                : isFree
-                                    ? 'GRATIS'
-                                    : `Rp ${eventData.basic_price.toLocaleString('id-ID')}`}
-                        </p>
-                    </div>
-                    <button
-                        onClick={handleProceedToCheckout}
-                        disabled={eventData.quota === 0 || isPast}
-                        className={`flex-1 py-3.5 sm:py-4 rounded-xl font-black text-white text-xs sm:text-sm flex items-center justify-center gap-1.5 active:scale-95 ${eventData.quota === 0 || isPast
-                                ? 'bg-slate-200 text-slate-400 dark:text-slate-400'
-                                : selectedTier === 'premium'
-                                    ? 'bg-amber-500'
-                                    : 'bg-slate-900'
-                            }`}
-                    >
-                        <span className="truncate flex items-center justify-center gap-1.5">
-                            {isPast ? <><AlertCircle size={14} /> Ditutup</> : eventData.quota === 0 ? <><AlertCircle size={14} /> Penuh</> : <>Lanjut Bayar <ArrowRight size={14} /></>}
-                        </span>
-                    </button>
-                    {eventData.image && (
-                        <button
-                            onClick={handleDownloadBanner}
-                            className="p-3.5 sm:p-4 bg-slate-100 dark:bg-slate-700/50 text-slate-600 dark:text-slate-400 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-600 shrink-0 flex items-center justify-center"
-                        >
-                            <DownloadCloud size={18} />
-                        </button>
-                    )}
-                </div>
-            </div>
-
-            {/* 🔥 MODAL POPUP PENGECEKAN CHECKOUT */}
-            <>
-                {showModal && (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-                        <div
-                            className="absolute inset-0 bg-slate-900/80"
-                            onClick={() => setShowModal(false)}
-                        />
-
-                        <div
-                            className="relative w-full max-w-[400px] bg-white dark:bg-[#111827] rounded-2xl p-6 md:p-8 overflow-hidden z-10"
-                        >
-                            {modalType === 'login' ? (
-                                <div className="text-center">
-                                    <div className="w-20 h-20 bg-rose-50 dark:bg-rose-500/10 border border-rose-100 dark:border-rose-500/20 text-rose-500 rounded-full flex items-center justify-center mx-auto mb-5">
-                                        <Lock size={32} />
-                                    </div>
-                                    <h3 className="text-xl font-black text-slate-900 dark:text-white mb-2">Akses Ditolak</h3>
-                                    <p className="text-sm text-slate-500 dark:text-slate-400 mb-8 leading-relaxed">
-                                        Anda harus masuk ke akun Amania terlebih dahulu untuk melanjutkan pendaftaran program ini.
-                                    </p>
-                                    <div className="flex gap-3">
-                                        <button onClick={() => setShowModal(false)} className="flex-1 py-3.5 bg-slate-100 dark:bg-slate-700/50 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-sm hover:bg-slate-200 dark:hover:bg-slate-600">
-                                            Batal
-                                        </button>
-                                        <button
-                                            onClick={() => {
-                                                sessionStorage.setItem('redirectAfterLogin', `/events/${slug}`);
-                                                router.push('/login');
-                                            }}
-                                            className="flex-1 py-3.5 bg-indigo-600 text-white rounded-xl font-bold text-sm hover:bg-indigo-700 active:scale-95"
-                                        >
-                                            Login Sekarang
-                                        </button>
-                                    </div>
-                                </div>
-                            ) : (
-                                <div className="text-center">
-                                    <div className="w-20 h-20 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/20 text-emerald-500 rounded-full flex items-center justify-center mx-auto mb-5">
-                                        <ShieldCheck size={32} />
-                                    </div>
-                                    <h3 className="text-xl font-black text-slate-900 dark:text-white mb-2">Sudah Terdaftar</h3>
-                                    <p className="text-sm text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
-                                        Anda sudah terdaftar di program ini dengan akses tiket <strong className="text-indigo-600 dark:text-indigo-400 uppercase tracking-widest">{eventData.user_registration?.tier}</strong>.
-                                    </p>
-
-                                    {eventData.user_registration?.status === 'pending' && (
-                                        <div className="text-xs text-amber-700 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 p-3 rounded-xl mb-6 font-medium">
-                                            Status tagihan Anda saat ini masih <strong>Pending</strong>. Silakan selesaikan pembayaran untuk mengaktifkan ruang kelas.
-                                        </div>
-                                    )}
-
-                                    <div className="flex gap-3 mt-6">
-                                        <button onClick={() => setShowModal(false)} className="flex-1 py-3.5 bg-slate-100 dark:bg-slate-700/50 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-sm hover:bg-slate-200 dark:hover:bg-slate-600">
-                                            Tutup
-                                        </button>
-                                        <Link
-                                            href={`/my-events/${slug}`}
-                                            className="flex-1 py-3.5 bg-indigo-600 text-white rounded-xl font-bold text-sm hover:bg-indigo-700 flex items-center justify-center active:scale-95"
-                                        >
-                                            Buka Kelas
-                                        </Link>
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                )}
-            </>
-
-            {/* 🔥 SHARE MODAL WITH BROADCAST 🔥 */}
-            <>
-                {isShareModalOpen && (() => {
-                    const shareUrl = `${window.location.origin}/events/${eventData?.id || slug}`;
-                    const shareTitle = eventData?.title || 'Program Unggulan Amania';
-                    const fullDesc = stripHtmlToText(eventData?.description || '');
-
-                    let dateStr = '-';
-                    let timeStr = '-';
-                    try {
-                        const d = new Date(eventData?.start_time);
-                        dateStr = d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-                        const tEnd = new Date(eventData?.end_time);
-                        timeStr = `${d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':')} - ${tEnd.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':')} WIB`;
-                    } catch (e) { }
-
-                    const locStr = eventData?.venue || 'Offline';
-                    let priceStr = '';
-                    const basicPrice = eventData?.basic_price || 0;
-                    const premiumPrice = eventData?.premium_price || 0;
-
-                    if (premiumPrice > 0) {
-                        priceStr = `\n▫️ Basic: ${basicPrice === 0 ? '*GRATIS*' : 'Rp ' + basicPrice.toLocaleString('id-ID')}\n▫️ Premium: Rp ${premiumPrice.toLocaleString('id-ID')}`;
-                    } else {
-                        priceStr = basicPrice === 0 ? '*GRATIS!*' : 'Rp ' + basicPrice.toLocaleString('id-ID');
-                    }
-
-                    const shareIntro = `🎉 *INFO EVENT MENARIK!* 🎉\n\nYuk tingkatkan skill kamu dengan ikutan program eksklusif:\n🎓 *"${shareTitle}"*\n\n${fullDesc.substring(0, 150)}...\n\n🗓 *WAKTU & TEMPAT:*\nHari/Tgl: ${dateStr}\nWaktu: ${timeStr}\nLokasi: ${locStr}\n\n💰 *BIAYA:* ${priceStr}\n\nJangan sampai ketinggalan! 🔥\n📍 *Cek detail & daftar sekarang di sini:*\n`;
-                    const bcText = `${shareIntro}${shareUrl}\n\n_Powered by Amania.id_`;
-
-                    const waUrl = `https://wa.me/?text=${encodeURIComponent(bcText)}`;
-                    const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(bcText)}`;
-
-                    return (
-                        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-                            <div onClick={() => setIsShareModalOpen(false)} className="absolute inset-0 bg-slate-900/50" />
-                            <div
-                                className="relative w-full max-w-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 rounded-2xl z-10 p-6">
-                                <button onClick={() => setIsShareModalOpen(false)} className="absolute top-3 right-3 md:top-4 md:right-4 p-2 text-slate-400 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full z-10">
-                                    <X size={16} />
-                                </button>
-
-                                {/* Preview Card */}
-                                <div className="relative aspect-[2.2/1] bg-indigo-900 rounded-xl overflow-hidden">
-                                    {eventData?.image && (
-                                        <img src={`${STORAGE_URL}/${eventData.image}`} alt={eventData.title} className="w-full h-full object-cover opacity-30" />
-                                    )}
-                                    <div className="absolute inset-0 bg-black/50" />
-                                    <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-5">
-                                        <span className="text-[8px] sm:text-[9px] font-black text-indigo-300 uppercase tracking-widest mb-1 block">Bagikan Program</span>
-                                        <h3 className="text-sm sm:text-base font-black text-white leading-snug line-clamp-2">{eventData?.title}</h3>
-                                        <div className="flex items-center gap-3 mt-2">
-                                            <span className="text-[9px] sm:text-[10px] font-bold text-white/70 flex items-center gap-1"><CalendarHeart size={10} /> {dateStr}</span>
-                                            <span className="text-[9px] sm:text-[10px] font-bold text-white/70 flex items-center gap-1"><MapPin size={10} /> {eventData?.venue || 'Offline'}</span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Broadcast Preview */}
-                                <div className="p-4 sm:p-5">
-                                    <p className="text-[9px] sm:text-[10px] font-black text-slate-400 dark:text-slate-400 uppercase tracking-widest mb-2">Preview Broadcast</p>
-                                    <div className="bg-slate-50 border border-slate-200 dark:border-slate-700/50 rounded-xl p-3 sm:p-4 text-[11px] sm:text-[12px] text-slate-600 dark:text-slate-400 leading-relaxed font-medium whitespace-pre-line max-h-28 overflow-y-auto custom-scrollbar">
-                                        {bcText}
-                                    </div>
-                                </div>
-
-                                {/* Action Buttons */}
-                                <div className="px-4 sm:px-5 pb-4 sm:pb-5 flex flex-col gap-2">
-                                    <a href={waUrl} target="_blank" rel="noopener noreferrer" className="w-full py-2.5 sm:py-3 bg-[#25D366] hover:bg-[#1fb855] text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2">
-                                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" /></svg>
-                                        Bagikan via WhatsApp
-                                    </a>
-                                    <a href={tgUrl} target="_blank" rel="noopener noreferrer" className="w-full py-2.5 sm:py-3 bg-[#0088cc] hover:bg-[#0077b5] text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2">
-                                        <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5"><path d="M11.944 0A12 12 0 000 12a12 12 0 0012 12 12 12 0 0012-12A12 12 0 0012 0h-.056zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 01.171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.479.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" /></svg>
-                                        Bagikan via Telegram
-                                    </a>
-                                    <button onClick={handleCopyLink} className="w-full py-2.5 sm:py-3 bg-slate-100 dark:bg-slate-700/50 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 font-bold text-sm rounded-xl border border-slate-200 dark:border-slate-700/50 flex items-center justify-center gap-2 active:scale-95">
-                                        <LinkIcon size={16} /> Salin Link
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    );
-                })()}
-            </>
-
-            <style jsx global>{`
- .q-content {
- font-size: 0.95rem;
- line-height: 1.7;
- color: #334155; /* dark handled by globals */
- overflow-wrap: break-word;
- word-break: normal;
- hyphens: none;
- -webkit-hyphens: none;
- white-space: normal;
- }
-
- .q-content p,
- .q-content span,
- .q-content li,
- .q-content h1,
- .q-content h2,
- .q-content h3,
- .q-content h4 {
- margin: 0 !important;
- word-break: normal !important;
- hyphens: none !important;
- -webkit-hyphens: none !important;
- white-space: normal !important;
- }
-
- .q-content strong, .q-content b { font-weight: 800; color: #0f172a; }
- .q-content em, .q-content i { font-style: italic; }
- .q-content u { text-decoration: underline; }
- .q-content s { text-decoration: line-through; }
-
- .q-content h1 { font-size:1.75rem; font-weight:900; color:#0f172a; margin:1.5rem 0 0.5rem !important; line-height:1.3; }
- .q-content h2 { font-size:1.5rem; font-weight:800; color:#0f172a; margin:1.25rem 0 0.4rem !important; line-height:1.35; }
- .q-content h3 { font-size:1.25rem; font-weight:700; color:#0f172a; margin:1rem 0 0.35rem !important; line-height:1.4; }
- .q-content h4 { font-size:1.1rem; font-weight:700; color:#1e293b; margin:0.75rem 0 0.25rem !important; }
-
- .q-content ul { padding-left:1.5em; margin:0; list-style-type:disc; }
- .q-content ol { padding-left:1.5em; margin:0; list-style-type:decimal; }
- .q-content li { margin-bottom:0.2rem !important; }
-
- .q-content blockquote {
- border-left:4px solid #6366f1; margin:0.5rem 0; padding:0.5rem 1rem;
- background:#f1f5f9; border-radius:0 0.5rem 0.5rem 0;
- color:#475569; font-style:italic;
- }
- .q-content pre {
- background:#0f172a; color:#34d399; padding:1rem;
- border-radius:0.5rem; overflow-x:auto; font-size:0.85rem; margin:0.5rem 0;
- }
- .q-content code {
- background:#f1f5f9; padding:0.15em 0.4em;
- border-radius:0.25rem; font-size:0.875em; color:#6366f1;
- }
-
- .q-content img, .q-content video, .q-content iframe {
- max-width:100%; height:auto; border-radius:0.75rem;
- margin:0.75rem 0; box-shadow:0 4px 20px rgba(0,0,0,0.08);
- }
-
- .q-content a { color:#4f46e5; text-decoration:underline; text-underline-offset:2px; }
- .q-content a:hover { color:#4338ca; }
-
- .custom-scrollbar::-webkit-scrollbar { display:none; }
- .custom-scrollbar { -ms-overflow-style:none; scrollbar-width:none; }
- `}</style>
-        </div>
+      <Container className="py-16">
+        <EmptyState icon={CalendarDays} title="Event tidak ditemukan" description="Event ini mungkin sudah dihapus atau tautannya keliru." action={<ButtonLink href="/events">Lihat semua event</ButtonLink>} />
+      </Container>
     );
+  }
+
+  const phase = eventPhase(event.start_time, event.end_time);
+  const isPast = phase === 'past';
+  const soldOut = event.quota <= 0;
+  const premium = Number(event.premium_price || 0);
+  const reg = event.user_registration;
+  const price = tier === 'premium' ? premium : Number(event.basic_price || 0);
+  const closed = isPast || soldOut;
+
+  const proceed = () => {
+    if (!loggedIn) { setModal('login'); return; }
+    if (reg) { setModal('registered'); return; }
+    if (soldOut) { toast.error('Maaf, kuota untuk event ini sudah habis.'); return; }
+    toast.loading('Mengarahkan ke pendaftaran…', { duration: 1500 });
+    router.push(`/checkout?slug=${slug}&tier=${tier}`);
+  };
+
+  const ctaLabel = isPast ? 'Event telah selesai' : soldOut ? 'Kuota penuh' : price ? `Daftar · ${rupiah(price)}` : 'Daftar gratis';
+  const benefits = [
+    { label: 'Akses Zoom live', basic: true, premium: true, icon: Video },
+    { label: 'E-tiket di akun Anda', basic: true, premium: true, icon: Ticket },
+    { label: 'E-sertifikat', basic: hasAccess(event.certificate_tier, 'basic'), premium: hasAccess(event.certificate_tier, 'premium'), icon: Award },
+    { label: 'Rekaman sesi', basic: hasAccess(event.recording_tier, 'basic'), premium: hasAccess(event.recording_tier, 'premium'), icon: Video },
+    ...((event.materials?.length ?? 0) > 0 ? [{ label: 'Materi narasumber', basic: event.materials!.some((m) => m.access_tier !== 'premium'), premium: true, icon: FileText }] : []),
+  ];
+  const sections = [
+    { id: 'tentang', label: 'Tentang' },
+    ...((event.speakers?.length ?? 0) > 0 ? [{ id: 'narasumber', label: 'Narasumber' }] : []),
+    ...((event.materials?.length ?? 0) > 0 ? [{ id: 'materi', label: 'Materi' }] : []),
+    ...(premium > 0 ? [{ id: 'akses', label: 'Gratis vs Premium' }] : []),
+  ];
+
+  return (
+    <>
+      {/* ═══════════ KEPALA ═══════════ */}
+      <header className="border-b border-line">
+        <Container className="pt-8 pb-10 md:pt-10 md:pb-12">
+          <div className="flex items-center justify-between gap-4">
+            <Breadcrumbs items={[{ label: 'Event', href: '/events' }, { label: event.title }]} />
+            <Button variant="outline" size="sm" className="shrink-0" onClick={() => setShareOpen(true)}><Share2 size={15} /> Bagikan</Button>
+          </div>
+          <div className="mt-8 max-w-4xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <EventPhaseBadge start={event.start_time} end={event.end_time} />
+              {event.certificate_tier && event.certificate_tier !== 'none' && <Badge tone="accent"><Award size={12} /> E-sertifikat</Badge>}
+              {premium > 0 && <Badge tone="outline"><Gem size={12} /> Ada kelas Premium</Badge>}
+            </div>
+            <h1 className="mt-5 font-serif text-[2rem] font-semibold leading-[1.1] text-ink text-balance md:text-5xl">{event.title}</h1>
+          </div>
+          <dl className="mt-8 grid gap-6 border-t border-line pt-6 sm:grid-cols-2 lg:grid-cols-4 grid-cols-1">
+            {[
+              { icon: CalendarDays, k: 'Tanggal', v: fmtDate(event.start_time, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) },
+              { icon: Clock, k: 'Waktu', v: `${fmtTime(event.start_time)} – ${fmtTime(event.end_time)} WIB` },
+              { icon: MapPin, k: 'Tempat', v: event.venue || 'Online' },
+              { icon: Users, k: 'Kuota', v: soldOut ? 'Penuh' : `${event.quota.toLocaleString('id-ID')} kursi` },
+            ].map((m) => (
+              <div key={m.k} className="flex gap-3">
+                <m.icon size={18} className="mt-0.5 shrink-0 text-accent" />
+                <div className="min-w-0">
+                  <dt className="text-[12px] uppercase tracking-[0.12em] text-ink-3">{m.k}</dt>
+                  <dd className="mt-0.5 text-[15px] font-medium text-ink">{m.v}</dd>
+                </div>
+              </div>
+            ))}
+          </dl>
+        </Container>
+      </header>
+
+      <Container className="grid grid-cols-1 gap-12 pb-32 pt-10 lg:grid-cols-12 lg:gap-14 lg:pb-20 lg:pt-12">
+        {/* ═══════════ KOLOM ISI ═══════════ */}
+        <div className="min-w-0 lg:col-span-8">
+          <Cover src={event.image} title={event.title} ratio="aspect-video" className="rounded-2xl border border-line" priority fallback={<EventDateArt date={event.start_time} venue={event.venue} />} />
+
+          {sections.length > 1 && (
+            <nav className="mt-10 flex gap-6 overflow-x-auto border-b border-line scrollbar-hide" aria-label="Bagian halaman">
+              {sections.map((s) => (
+                <a key={s.id} href={`#${s.id}`} className="shrink-0 border-b-2 border-transparent pb-3 text-sm text-ink-2 hover:border-line-strong hover:text-ink">{s.label}</a>
+              ))}
+            </nav>
+          )}
+
+          <section id="tentang" className="scroll-mt-[calc(var(--header-h)+1rem)] pt-10">
+            <Eyebrow>Tentang webinar</Eyebrow>
+            {stripHtml(event.description) ? (
+              <RichText html={event.description} quill className="mt-6" />
+            ) : (
+              <p className="mt-6 text-ink-2">Deskripsi lengkap akan segera diperbarui oleh penyelenggara.</p>
+            )}
+          </section>
+
+          <AdSlot slot="event_detail" className="mt-12 border-t border-line pt-10" />
+
+          {(event.speakers?.length ?? 0) > 0 && (
+            <section id="narasumber" className="scroll-mt-[calc(var(--header-h)+1rem)] border-t border-line pt-10 mt-12">
+              <Eyebrow>Narasumber</Eyebrow>
+              <div className="mt-6 grid gap-4 sm:grid-cols-2 grid-cols-1">
+                {event.speakers!.map((s) => (
+                  <div key={s.id} className="flex items-center gap-4 rounded-xl border border-line bg-surface p-4">
+                    <img src={mediaUrl(s.photo) || avatarUrl({ name: s.name })} onError={avatarFallback(s.name)} alt={s.name} className="h-16 w-16 shrink-0 rounded-full object-cover" loading="lazy" />
+                    <div className="min-w-0">
+                      <p className="font-serif text-lg font-semibold leading-snug text-ink">{s.name}</p>
+                      {s.role && <p className="mt-0.5 text-[13.5px] leading-snug text-ink-2">{s.role}</p>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {(event.materials?.length ?? 0) > 0 && (
+            <section id="materi" className="scroll-mt-[calc(var(--header-h)+1rem)] mt-12 border-t border-line pt-10">
+              <Eyebrow>Materi</Eyebrow>
+              <p className="mt-4 text-[15px] text-ink-2">Materi berlabel <strong className="text-ink">Premium</strong> dapat dibuka peserta Premium setelah acara.</p>
+              <ol className="mt-6 divide-y divide-line border-y border-line">
+                {event.materials!.map((m, i) => (
+                  <li key={i} className="flex items-center gap-4 py-4">
+                    <span className="w-6 font-serif text-lg font-semibold text-ink-3 tabular-nums">{String(i + 1).padStart(2, '0')}</span>
+                    {m.type === 'video' ? <Video size={18} className="shrink-0 text-ink-3" /> : <FileText size={18} className="shrink-0 text-ink-3" />}
+                    <span className="min-w-0 flex-1 text-[15px] font-medium text-ink">{m.title}</span>
+                    {m.access_tier === 'premium' ? <Badge tone="accent"><Gem size={11} /> Premium</Badge> : <Badge tone="success">Semua peserta</Badge>}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+
+          {premium > 0 && (
+            <section id="akses" className="scroll-mt-[calc(var(--header-h)+1rem)] mt-12 border-t border-line pt-10">
+              <Eyebrow>Pilihan akses</Eyebrow>
+              <h2 className="mt-4 font-serif text-2xl font-semibold text-ink md:text-3xl">Gratis atau Premium?</h2>
+              <div className="mt-6 overflow-hidden rounded-2xl border border-line">
+                <table className="w-full text-left text-[14.5px]">
+                  <thead className="bg-sunken text-[12.5px] uppercase tracking-[0.1em] text-ink-3">
+                    <tr>
+                      <th className="px-5 py-3.5 font-semibold">Yang Anda dapat</th>
+                      <th className="w-32 px-3 py-3.5 text-center font-semibold">Basic<br /><span className="normal-case tracking-normal text-ink">{priceLabel(event.basic_price)}</span>{Number(event.basic_price || 0) > 0 && <><br /><StrikePrice price={event.basic_price} size="xs" badge={false} className="justify-center normal-case tracking-normal" /></>}</th>
+                      <th className="w-32 bg-accent-soft px-3 py-3.5 text-center font-semibold text-accent-ink">Premium<br /><span className="normal-case tracking-normal">{rupiah(premium)}</span><br /><StrikePrice price={premium} size="xs" badge={false} className="justify-center normal-case tracking-normal" /></th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line bg-surface">
+                    {benefits.map((b) => (
+                      <tr key={b.label}>
+                        <td className="px-5 py-3.5 text-ink"><span className="inline-flex items-center gap-2.5"><b.icon size={16} className="text-ink-3" />{b.label}</span></td>
+                        <td className="px-3 py-3.5 text-center">{b.basic ? <Check size={18} className="mx-auto text-emerald-600 dark:text-emerald-400" /> : <Minus size={18} className="mx-auto text-ink-3" />}</td>
+                        <td className="bg-accent-soft/50 px-3 py-3.5 text-center">{b.premium ? <Check size={18} className="mx-auto text-emerald-600 dark:text-emerald-400" /> : <Minus size={18} className="mx-auto text-ink-3" />}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </div>
+
+        {/* ═══════════ KOTAK TIKET ═══════════ */}
+        <aside className="lg:col-span-4">
+          <div className="space-y-5 lg:sticky lg:top-[calc(var(--header-h)+1.5rem)]">
+            <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+              {countdown && !isPast && (
+                <div className="flex items-center gap-3 bg-navy px-6 py-3.5 text-on-navy">
+                  <Clock size={17} className="text-amber-300" />
+                  <span className="text-[13.5px]">Dimulai <strong className="font-semibold text-white">{countdown}</strong></span>
+                </div>
+              )}
+
+              <div className="p-6">
+                {reg ? (
+                  <div>
+                    <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400"><BadgeCheck size={18} /> Anda sudah terdaftar</p>
+                    <p className="mt-2 text-[14.5px] text-ink-2">Akses <strong className="uppercase text-ink">{reg.tier}</strong>{reg.status === 'pending' ? ' · pembayaran menunggu konfirmasi' : ''}.</p>
+                    {reg.status === 'pending' && <p className="mt-3 rounded-lg bg-accent-soft px-3 py-2.5 text-[13px] text-accent-ink">Selesaikan pembayaran agar ruang kelas aktif.</p>}
+                    <ButtonLink href={`/my-events/${slug}`} className="mt-5 w-full" size="lg">Buka ruang kelas <ArrowRight size={17} /></ButtonLink>
+                    {reg.status === 'pending' && <ButtonLink href="/transactions" variant="outline" className="mt-2.5 w-full">Lihat tagihan</ButtonLink>}
+                  </div>
+                ) : (
+                  <>
+                    <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-3">Pilih akses</p>
+                    <div className="mt-4 space-y-3" role="radiogroup">
+                      <TierOption active={tier === 'basic'} onClick={() => setTier('basic')} title="Basic" price={priceLabel(event.basic_price)} amount={Number(event.basic_price || 0)} lines={benefits.filter((b) => b.basic).map((b) => b.label)} />
+                      {premium > 0 && (
+                        <TierOption active={tier === 'premium'} onClick={() => setTier('premium')} title="Premium" price={rupiah(premium)} amount={premium} lines={benefits.filter((b) => b.premium && !b.basic).map((b) => b.label)} highlight />
+                      )}
+                    </div>
+                    <button type="button" onClick={proceed} disabled={closed} className={buttonClass(tier === 'premium' ? 'accent' : 'primary', 'lg', 'mt-6 hidden w-full lg:inline-flex')}>
+                      {ctaLabel} {!closed && <ArrowRight size={17} />}
+                    </button>
+                    {isPast && <p className="mt-3 text-center text-[13px] text-ink-3">Pantau <Link href="/events" className="font-medium text-ink underline underline-offset-4">agenda berikutnya</Link> atau cari materinya di <Link href="/e-products" className="font-medium text-ink underline underline-offset-4">E-Produk</Link>.</p>}
+                  </>
+                )}
+              </div>
+
+              <div className="flex items-center gap-3 border-t border-line px-6 py-4">
+                <img src={avatarUrl(event.organizer)} onError={avatarFallback(event.organizer?.name)} alt="" className="h-10 w-10 rounded-full object-cover ring-1 ring-line" />
+                <div className="min-w-0">
+                  <p className="text-[11.5px] uppercase tracking-[0.12em] text-ink-3">Penyelenggara</p>
+                  <p className="flex items-center gap-1 truncate text-sm font-semibold text-ink">{event.organizer?.name || 'Amania'} <ShieldCheck size={14} className="shrink-0 text-emerald-600" /></p>
+                </div>
+              </div>
+            </div>
+
+            {event.image && (
+              <Button variant="outline" className="w-full" onClick={downloadPoster}><DownloadCloud size={16} /> Unduh poster</Button>
+            )}
+          </div>
+        </aside>
+      </Container>
+
+      {/* Bar daftar (mobile) */}
+      {!reg && (
+        <div data-mobile-buybar className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 backdrop-blur lg:hidden">
+          <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3">
+            <div className="min-w-0">
+              <p className="text-[11px] uppercase tracking-[0.12em] text-ink-3">{tier === 'premium' ? 'Premium' : 'Basic'}</p>
+              <StrikePrice price={price} size="xs" badge={false} />
+              <p className="font-serif text-xl font-semibold text-ink">{priceLabel(price)}</p>
+            </div>
+            <button type="button" onClick={proceed} disabled={closed} className={buttonClass(tier === 'premium' ? 'accent' : 'primary', 'lg', 'flex-1')}>
+              {isPast ? 'Selesai' : soldOut ? 'Penuh' : 'Daftar sekarang'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {modal && <GateModal kind={modal} event={event} slug={slug} onClose={() => setModal(null)} />}
+      {shareOpen && <ShareModal event={event} onClose={() => setShareOpen(false)} />}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+function TierOption({ active, onClick, title, price, amount, lines, highlight }: { active: boolean; onClick: () => void; title: string; price: string; amount: number; lines: string[]; highlight?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={active}
+      onClick={onClick}
+      className={cx(
+        'w-full rounded-xl border-2 p-4 text-left transition-colors',
+        active ? (highlight ? 'border-amber-500 bg-accent-soft' : 'border-ink bg-sunken/60') : 'border-line hover:border-line-strong',
+      )}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex items-center gap-2 text-sm font-semibold text-ink">{highlight && <Gem size={15} className="text-accent" />}{title}</span>
+        <span className="flex flex-col items-end gap-0.5"><StrikePrice price={amount} size="xs" /><span className="font-serif text-xl font-semibold text-ink">{price}</span></span>
+      </div>
+      {lines.length > 0 && (
+        <ul className="mt-2.5 space-y-1 text-[13px] text-ink-2">
+          {lines.map((l) => <li key={l} className="flex items-center gap-2"><CheckCircle2 size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400" />{highlight ? `+ ${l}` : l}</li>)}
+        </ul>
+      )}
+    </button>
+  );
+}
+
+function ModalFrame({ children, onClose, wide }: { children: React.ReactNode; onClose: () => void; wide?: boolean }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0b1022]/60 p-4 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }} role="dialog" aria-modal="true">
+      <div className={cx('relative w-full rounded-2xl border border-line bg-surface p-7 shadow-2xl', wide ? 'max-w-md' : 'max-w-sm')}>
+        <button type="button" onClick={onClose} aria-label="Tutup" className="absolute right-4 top-4 rounded-lg p-1.5 text-ink-3 hover:bg-sunken hover:text-ink"><X size={17} /></button>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function GateModal({ kind, event, slug, onClose }: { kind: 'login' | 'registered'; event: EventDetail; slug: string; onClose: () => void }) {
+  const router = useRouter();
+  if (kind === 'login') {
+    return (
+      <ModalFrame onClose={onClose}>
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent-ink"><Lock size={22} /></span>
+        <h3 className="mt-5 font-serif text-2xl font-semibold text-ink">Masuk untuk mendaftar</h3>
+        <p className="mt-2 text-[14.5px] leading-relaxed text-ink-2">Tiket, tautan Zoom, dan sertifikat akan tersimpan di akun Amania Anda.</p>
+        <div className="mt-7 flex gap-2.5">
+          <Button variant="outline" className="flex-1" onClick={() => { rememberRedirect(`/events/${slug}`); router.push('/register'); }}>Daftar akun</Button>
+          <Button className="flex-1" onClick={() => { rememberRedirect(`/events/${slug}`); router.push('/login'); }}>Masuk</Button>
+        </div>
+      </ModalFrame>
+    );
+  }
+  const reg = event.user_registration;
+  return (
+    <ModalFrame onClose={onClose}>
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400"><ShieldCheck size={22} /></span>
+      <h3 className="mt-5 font-serif text-2xl font-semibold text-ink">Anda sudah terdaftar</h3>
+      <p className="mt-2 text-[14.5px] leading-relaxed text-ink-2">Akses tiket <strong className="uppercase text-ink">{reg?.tier}</strong> untuk event ini sudah aktif di akun Anda.</p>
+      {reg?.status === 'pending' && <p className="mt-4 rounded-lg bg-accent-soft px-3 py-2.5 text-[13px] text-accent-ink">Status tagihan masih <strong>menunggu</strong>. Selesaikan pembayaran untuk membuka ruang kelas.</p>}
+      <div className="mt-7 flex gap-2.5">
+        <Button variant="outline" className="flex-1" onClick={onClose}>Tutup</Button>
+        <ButtonLink href={`/my-events/${slug}`} className="flex-1">Buka kelas</ButtonLink>
+      </div>
+    </ModalFrame>
+  );
+}
+
+function ShareModal({ event, onClose }: { event: EventDetail; onClose: () => void }) {
+  const text = useMemo(() => {
+    const url = `${window.location.origin}/events/${event.slug}`;
+    const basic = Number(event.basic_price || 0);
+    const premium = Number(event.premium_price || 0);
+    const harga = premium > 0 ? `\n▫️ Basic: ${basic ? rupiah(basic) : '*GRATIS*'}\n▫️ Premium: ${rupiah(premium)}` : basic ? rupiah(basic) : '*GRATIS!*';
+    return {
+      url,
+      body: `🎉 *INFO WEBINAR* 🎉\n\n🎓 *"${event.title}"*\n\n${stripHtml(event.description, 150)}\n\n🗓 ${fmtDate(event.start_time, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}\n⏰ ${fmtTime(event.start_time)} – ${fmtTime(event.end_time)} WIB\n📍 ${event.venue || 'Online'}\n\n💰 *BIAYA:* ${harga}\n\n📌 Detail & pendaftaran:\n${url}\n\n_Amania.id_`,
+    };
+  }, [event]);
+
+  const copy = () => { navigator.clipboard.writeText(text.url); toast.success('Tautan disalin.'); };
+
+  return (
+    <ModalFrame onClose={onClose} wide>
+      <Eyebrow>Bagikan event</Eyebrow>
+      <p className="mt-3 font-serif text-xl font-semibold leading-snug text-ink line-clamp-2">{event.title}</p>
+      <div className="mt-5 max-h-36 overflow-y-auto whitespace-pre-line rounded-xl border border-line bg-sunken p-4 text-[12.5px] leading-relaxed text-ink-2 custom-scrollbar">{text.body}</div>
+      <div className="mt-5 grid gap-2.5">
+        <a href={`https://wa.me/?text=${encodeURIComponent(text.body)}`} target="_blank" rel="noopener noreferrer" className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[#25D366] text-sm font-semibold text-white hover:bg-[#1fb855]">Bagikan ke WhatsApp</a>
+        <a href={`https://t.me/share/url?url=${encodeURIComponent(text.url)}&text=${encodeURIComponent(text.body)}`} target="_blank" rel="noopener noreferrer" className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0088cc] text-sm font-semibold text-white hover:bg-[#0077b5]">Bagikan ke Telegram</a>
+        <Button variant="outline" onClick={copy}><LinkIcon size={16} /> Salin tautan</Button>
+      </div>
+    </ModalFrame>
+  );
+}
+
+function DetailSkeleton() {
+  return (
+    <Container className="py-10">
+      <Skeleton className="h-4 w-48" />
+      <Skeleton className="mt-8 h-12 w-3/4" />
+      <Skeleton className="mt-3 h-12 w-1/2" />
+      <div className="mt-12 grid gap-12 lg:grid-cols-12 grid-cols-1">
+        <Skeleton className="aspect-video w-full rounded-2xl lg:col-span-8" />
+        <Skeleton className="h-80 w-full rounded-2xl lg:col-span-4" />
+      </div>
+    </Container>
+  );
 }

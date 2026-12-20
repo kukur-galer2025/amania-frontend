@@ -17,6 +17,8 @@ const ReactQuill = dynamic(() => import('react-quill-new'), {
 });
 import 'react-quill-new/dist/quill.snow.css'; 
 
+const STORAGE_URL = process.env.NEXT_PUBLIC_STORAGE_URL || 'http://127.0.0.1:8000/storage';
+
 export default function EditArticleClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -39,7 +41,6 @@ export default function EditArticleClient() {
   const [validationErrors, setValidationErrors] = useState<Record<string, string[]>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const STORAGE_URL = process.env.NEXT_PUBLIC_STORAGE_URL || 'http://127.0.0.1:8000/storage';
 
   const modules = {
     toolbar: [
@@ -105,7 +106,7 @@ export default function EditArticleClient() {
             setImagePreview(`${STORAGE_URL}/${article.image}`);
           }
         }
-      } catch (err) {
+      } catch {
         toast.error("Terjadi kesalahan jaringan saat memuat artikel");
       } finally {
         setFetching(false);
@@ -188,7 +189,7 @@ export default function EditArticleClient() {
         
         toast.error(errorMsg, { id: loadToast });
       }
-    } catch (err) {
+    } catch {
       toast.error("Terjadi kesalahan sistem atau koneksi terputus.", { id: loadToast });
     } finally {
       setLoading(false);
@@ -199,8 +200,8 @@ export default function EditArticleClient() {
     <div className="max-w-5xl mx-auto space-y-6 md:space-y-8 animate-pulse px-4 md:px-6 pt-4">
       <div className="h-8 md:h-10 bg-slate-200 rounded-xl w-1/2 md:w-1/3"></div>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
-        <div className="lg:col-span-2 h-72 md:h-96 bg-slate-200 rounded-[24px] md:rounded-[32px]"></div>
-        <div className="h-72 md:h-96 bg-slate-200 rounded-[24px] md:rounded-[32px]"></div>
+        <div className="lg:col-span-2 h-72 md:h-96 bg-slate-200 rounded-2xl md:rounded-2xl"></div>
+        <div className="h-72 md:h-96 bg-slate-200 rounded-2xl md:rounded-2xl"></div>
       </div>
     </div>
   );
@@ -213,7 +214,7 @@ export default function EditArticleClient() {
           <ArrowLeft size={16} className="md:w-[18px] md:h-[18px] group-hover:-translate-x-1 transition-transform" />
         </Link>
         <div>
-          <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">Edit Artikel</h1>
+          <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">Edit Artikel</h1>
           <p className="text-xs md:text-sm text-slate-500 mt-0.5 md:mt-1">Sempurnakan konten artikel Anda untuk dipublikasikan.</p>
         </div>
       </div>
@@ -222,10 +223,10 @@ export default function EditArticleClient() {
         
         {/* KOLOM KIRI */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white p-4 sm:p-6 md:p-8 rounded-2xl md:rounded-[32px] border border-slate-200 shadow-sm space-y-5 md:space-y-6">
+          <div className="bg-white p-4 sm:p-6 md:p-8 rounded-2xl md:rounded-2xl border border-slate-200 shadow-sm space-y-5 md:space-y-6">
             
             <div>
-              <label className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 block flex items-center gap-1.5">
+              <label className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 block flex items-center gap-1.5">
                 <span className={validationErrors.title ? 'text-rose-500' : ''}>Judul Artikel</span>
               </label>
               <input 
@@ -239,7 +240,7 @@ export default function EditArticleClient() {
             </div>
             
             <div>
-              <label className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 block flex items-center gap-1.5">
+              <label className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 block flex items-center gap-1.5">
                 <span className={validationErrors.content ? 'text-rose-500' : ''}>Konten Utama</span>
               </label>
               <div className={`rounded-xl md:rounded-2xl overflow-hidden border bg-white ${validationErrors.content ? 'border-rose-400' : 'border-slate-200'}`}>
@@ -249,7 +250,7 @@ export default function EditArticleClient() {
             </div>
 
             <div className="pt-2 md:pt-4">
-              <label className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 flex items-center gap-1.5 md:gap-2">
+              <label className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 flex items-center gap-1.5 md:gap-2">
                 <Hash size={12} className={`${validationErrors.tags ? 'text-rose-500' : 'text-indigo-500'} md:w-3.5 md:h-3.5`} /> 
                 <span className={validationErrors.tags ? 'text-rose-500' : ''}>Tags (Pisahkan dengan koma)</span>
               </label>
@@ -267,11 +268,11 @@ export default function EditArticleClient() {
 
         {/* KOLOM KANAN */}
         <div className="space-y-6">
-          <div className="bg-white p-5 md:p-6 rounded-2xl md:rounded-[32px] border border-slate-200 shadow-sm space-y-5 md:space-y-6 lg:sticky lg:top-24">
+          <div className="bg-white p-5 md:p-6 rounded-2xl md:rounded-2xl border border-slate-200 shadow-sm space-y-5 md:space-y-6 lg:sticky lg:top-24">
             
             <div className="flex flex-row lg:flex-col gap-4 md:gap-6">
               <div className="flex-1">
-                <label className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 block">
+                <label className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 block">
                   <span className={validationErrors.article_category_id ? 'text-rose-500' : ''}>Kategori</span>
                 </label>
                 <select 
@@ -287,7 +288,7 @@ export default function EditArticleClient() {
               </div>
 
               <div className="flex-1">
-                <label className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 block">
+                <label className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 block">
                   <span className={validationErrors.read_time ? 'text-rose-500' : ''}>Waktu Baca (Mnt)</span>
                 </label>
                 <div className="relative">
@@ -305,7 +306,7 @@ export default function EditArticleClient() {
 
             <div>
               <div className="flex justify-between items-center mb-2 md:mb-3">
-                <label className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-1.5">
+                <label className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] flex items-center gap-1.5">
                   <span className={validationErrors.image ? 'text-rose-500' : ''}>Thumbnail</span>
                 </label>
                 <span className="text-[8px] md:text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">MAKS 5MB</span>
@@ -315,7 +316,7 @@ export default function EditArticleClient() {
                 className={`w-full aspect-video rounded-xl md:rounded-2xl border-2 border-dashed flex flex-col items-center justify-center cursor-pointer transition-all overflow-hidden group ${validationErrors.image ? 'border-rose-400 bg-rose-50 hover:border-rose-500' : 'border-slate-200 hover:border-indigo-400 bg-slate-50'}`}
               >
                 {imagePreview ? (
-                  <img loading="lazy" src={imagePreview} className="w-full h-full object-cover transition-transform group-hover:scale-105" alt="Preview" />
+                  <img loading="lazy" src={imagePreview} className="w-full h-full object-cover transition-transform" alt="Preview" />
                 ) : (
                   <>
                     <ImageIcon size={20} className={`md:w-6 md:h-6 mb-1.5 md:mb-2 transition-colors ${validationErrors.image ? 'text-rose-400' : 'text-slate-300 group-hover:text-indigo-500'}`} />
@@ -328,15 +329,15 @@ export default function EditArticleClient() {
             </div>
 
             <div>
-              <label className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 block">Visibilitas</label>
+              <label className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 block">Visibilitas</label>
               <div className="flex gap-2 p-1 md:p-1.5 bg-slate-50 rounded-xl md:rounded-2xl border border-slate-100">
-                <button type="button" onClick={() => setIsPublished(1)} className={`flex-1 py-1.5 md:py-2 rounded-lg md:rounded-xl text-[9px] md:text-[10px] font-black uppercase transition-all ${isPublished === 1 ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-400'}`}>Publik</button>
-                <button type="button" onClick={() => setIsPublished(0)} className={`flex-1 py-1.5 md:py-2 rounded-lg md:rounded-xl text-[9px] md:text-[10px] font-black uppercase transition-all ${isPublished === 0 ? 'bg-white text-slate-600 shadow-sm' : 'text-slate-400'}`}>Draft</button>
+                <button type="button" onClick={() => setIsPublished(1)} className={`flex-1 py-1.5 md:py-2 rounded-lg md:rounded-xl text-[9px] md:text-[10px] font-bold uppercase transition-all ${isPublished === 1 ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-400'}`}>Publik</button>
+                <button type="button" onClick={() => setIsPublished(0)} className={`flex-1 py-1.5 md:py-2 rounded-lg md:rounded-xl text-[9px] md:text-[10px] font-bold uppercase transition-all ${isPublished === 0 ? 'bg-white text-slate-600 shadow-sm' : 'text-slate-400'}`}>Draft</button>
               </div>
             </div>
 
-            <button type="submit" disabled={loading} className="w-full bg-indigo-600 text-white py-3 md:py-4 rounded-xl md:rounded-2xl text-xs md:text-sm font-black hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 flex items-center justify-center gap-2 md:gap-3 disabled:opacity-70 group">
-              {loading ? <Loader2 className="animate-spin md:w-[18px] md:h-[18px]" size={16} /> : <Save size={16} className="md:w-[18px] md:h-[18px] group-hover:scale-110 transition-transform" />}
+            <button type="submit" disabled={loading} className="w-full bg-indigo-600 text-white py-3 md:py-4 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-slate-900/5 flex items-center justify-center gap-2 md:gap-3 disabled:opacity-70 group">
+              {loading ? <Loader2 className="animate-spin md:w-[18px] md:h-[18px]" size={16} /> : <Save size={16} className="md:w-[18px] md:h-[18px] transition-transform" />}
               {loading ? 'MEMPROSES...' : 'SIMPAN PERUBAHAN'}
             </button>
           </div>
@@ -347,11 +348,11 @@ export default function EditArticleClient() {
         {showSuccessModal && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" />
-            <motion.div initial={{ scale: 0.9, opacity: 0, y: 10 }} animate={{ scale: 1, opacity: 1, y: 0 }} exit={{ scale: 0.9, opacity: 0, y: 10 }} className="relative bg-white rounded-3xl md:rounded-[40px] p-8 md:p-10 text-center max-w-sm w-full z-10 shadow-2xl">
+            <motion.div initial={{ scale: 0.9, opacity: 0, y: 10 }} animate={{ scale: 1, opacity: 1, y: 0 }} exit={{ scale: 0.9, opacity: 0, y: 10 }} className="relative bg-white rounded-3xl md:rounded-2xl p-8 md:p-10 text-center max-w-sm w-full z-10 shadow-2xl">
               <div className="w-16 h-16 md:w-20 md:h-20 bg-emerald-50 text-emerald-500 rounded-full flex items-center justify-center mx-auto mb-4 md:mb-6">
                 <CheckCircle2 size={32} className="md:w-10 md:h-10" />
               </div>
-              <h3 className="text-xl md:text-2xl font-black text-slate-900 mb-2">Berhasil Diupdate!</h3>
+              <h3 className="text-xl md:text-2xl font-bold text-slate-900 mb-2">Berhasil Diupdate!</h3>
               <p className="text-slate-500 text-xs md:text-sm font-medium">Perubahan telah aman tersimpan.</p>
             </motion.div>
           </div>

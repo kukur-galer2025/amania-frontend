@@ -1,206 +1,166 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { apiFetch } from '@/app/utils/api';
-import { Sparkles, Loader2, Megaphone, ExternalLink, Ticket, Copy, Check, Clock } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { ArrowUpRight, Check, Copy, ScanLine, ShoppingBag, TicketPercent } from 'lucide-react';
 import toast from 'react-hot-toast';
 
+import { apiFetch } from '@/app/utils/api';
+import { LoadError } from '@/app/components/AuthGate';
+import { AdCreative } from '@/app/components/ads/AdSlot';
+import type { Advertisement } from '@/app/components/ads/slots';
+import { ButtonLink, Container, EmptyState, PageHeader, SectionHeader, Skeleton } from '@/app/components/ui/primitives';
+import { cx, fmtDate, rupiah } from '@/app/components/ui/format';
+
+type Voucher = {
+  id: number; code: string; name?: string; discount_type: string; discount_value: number;
+  min_purchase?: number | null; applicable_to?: string | null; expires_at?: string | null;
+};
+type Ad = Advertisement;
+
+const SCOPE: Record<string, string> = { all: 'Semua produk', e_product: 'E-Produk', course: 'Kursus', event: 'Event' };
+
+function VoucherTicket({ v }: { v: Voucher }) {
+  const [copied, setCopied] = useState(false);
+  const percent = v.discount_type === 'percent' || v.discount_type === 'percentage';
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(v.code);
+      setCopied(true);
+      toast.success(`Kode ${v.code} disalin.`);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      toast.error('Gagal menyalin kode.');
+    }
+  };
+  return (
+    <div className="relative flex overflow-hidden rounded-2xl border border-line bg-surface">
+      {/* sisi nilai */}
+      <div className="flex w-28 shrink-0 flex-col items-center justify-center bg-navy px-3 py-6 text-center text-white sm:w-32">
+        <p className="font-serif text-3xl font-semibold leading-none text-amber-300">{percent ? `${Number(v.discount_value)}%` : rupiah(v.discount_value).replace('Rp', 'Rp ')}</p>
+        <p className="mt-2 text-[11px] uppercase tracking-[0.16em] text-white/60">potongan</p>
+      </div>
+      {/* sobekan */}
+      <div className="relative w-0 border-l-2 border-dashed border-line" aria-hidden>
+        <span className="absolute -left-[9px] -top-2.5 h-4 w-4 rounded-full border border-line bg-paper" />
+        <span className="absolute -bottom-2.5 -left-[9px] h-4 w-4 rounded-full border border-line bg-paper" />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col p-5">
+        <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-accent-ink">{SCOPE[v.applicable_to || 'all'] || 'Semua produk'}</p>
+        <p className="mt-1 font-serif text-lg font-semibold leading-snug text-ink">{v.name || 'Voucher diskon'}</p>
+        <ul className="mt-2 space-y-0.5 text-[13px] text-ink-3">
+          {!!Number(v.min_purchase) && <li>Min. belanja {rupiah(v.min_purchase)}</li>}
+          <li>{v.expires_at ? `Berlaku s.d. ${fmtDate(v.expires_at, { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Tanpa batas waktu'}</li>
+        </ul>
+        <button
+          type="button"
+          onClick={copy}
+          className={cx('mt-4 flex h-10 items-center justify-between gap-3 rounded-lg border border-dashed px-3 font-mono text-sm font-semibold tracking-wider transition-colors',
+            copied ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' : 'border-line-strong text-ink hover:border-accent')}
+        >
+          <span className="truncate">{v.code}</span>
+          <span className="flex shrink-0 items-center gap-1.5 font-sans text-[12.5px] font-medium tracking-normal">{copied ? <><Check size={14} />Disalin</> : <><Copy size={14} />Salin</>}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function PromoClient() {
-  const [ads, setAds] = useState<any[]>([]);
-  const [vouchers, setVouchers] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [copiedCode, setCopiedCode] = useState<string | null>(null);
-
-  const STORAGE_URL = process.env.NEXT_PUBLIC_STORAGE_URL || 'http://127.0.0.1:8000/storage';
-
-  const handleCopy = (code: string) => {
-    navigator.clipboard.writeText(code);
-    setCopiedCode(code);
-    toast.success(`Kode voucher "${code}" berhasil disalin!`);
-    setTimeout(() => setCopiedCode(null), 2000);
-  };
-
-  const formatRupiah = (val: number) => {
-    return 'Rp ' + Number(val).toLocaleString('id-ID');
-  };
+  const [vouchers, setVouchers] = useState<Voucher[]>([]);
+  const [ads, setAds] = useState<Ad[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ok' | 'error'>('loading');
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
-    const fetchData = async () => {
+    let cancelled = false;
+    (async () => {
       try {
-        const [adsRes, vouchersRes] = await Promise.all([
-          apiFetch('/advertisements'),
-          apiFetch('/vouchers/available'),
-        ]);
-
-        const adsJson = await adsRes.json();
-        const vouchersJson = await vouchersRes.json();
-
-        if (adsRes.ok && adsJson.success) setAds(adsJson.data || []);
-        if (vouchersRes.ok && vouchersJson.success) setVouchers(vouchersJson.data || []);
-      } catch (err) {
-        console.error("Gagal menarik data promo", err);
-      } finally {
-        setLoading(false);
+        const [vRes, aRes] = await Promise.all([apiFetch('/vouchers/available'), apiFetch('/advertisements?placement=promo')]);
+        const [vJson, aJson] = await Promise.all([vRes.json().catch(() => null), aRes.json().catch(() => null)]);
+        if (cancelled) return;
+        if (!vRes.ok && !aRes.ok) { setStatus('error'); return; }
+        setVouchers(vJson?.success ? vJson.data || [] : []);
+        setAds(aJson?.success ? aJson.data || [] : []);
+        setStatus('ok');
+      } catch {
+        if (!cancelled) setStatus('error');
       }
-    };
-    fetchData();
-  }, []);
+    })();
+    return () => { cancelled = true; };
+  }, [reload]);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 w-full animate-in fade-in duration-500 pb-20">
+    <>
+      <PageHeader
+        eyebrow="Promo & Voucher"
+        title="Hemat lebih banyak untuk belajar."
+        lead="Kumpulan kode voucher dan penawaran yang sedang berlaku. Salin kodenya, lalu tempelkan saat membayar event, kursus, atau e-produk."
+        crumbs={[{ label: 'Promo' }]}
+      />
 
-      {/* HEADER */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
-        <div className="max-w-2xl">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-indigo-50 dark:bg-indigo-500/10 rounded-full text-indigo-600 dark:text-indigo-400 text-xs font-extrabold uppercase tracking-wider mb-4 border border-indigo-100 dark:border-indigo-500/20">
-            <Sparkles size={14} className="text-indigo-500 dark:text-indigo-400" />
-            <span>Pusat Penawaran Spesial</span>
-          </div>
-          <h1 className="text-3xl md:text-5xl font-black text-slate-900 dark:text-white tracking-tight leading-tight mb-4">
-            Promo & Voucher Diskon
-          </h1>
-          <p className="text-base md:text-lg text-slate-500 dark:text-slate-400 font-medium leading-relaxed">
-            Gunakan kode kupon untuk mendapatkan potongan harga spesial pada E-Produk dan Kursus Online Amania.
-          </p>
-        </div>
-      </div>
+      <Container className="py-12 md:py-16">
+        {status === 'loading' ? (
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-44 rounded-2xl" />)}</div>
+        ) : status === 'error' ? (
+          <LoadError title="Promo belum bisa dimuat" onRetry={() => { setStatus('loading'); setReload((n) => n + 1); }} />
+        ) : (
+          <div className="space-y-16">
+            <section>
+              <SectionHeader eyebrow="Voucher aktif" title={vouchers.length ? `${vouchers.length} kode siap dipakai` : 'Kode voucher'} />
+              {vouchers.length ? (
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">{vouchers.map((v) => <VoucherTicket key={v.id} v={v} />)}</div>
+              ) : (
+                <EmptyState
+                  icon={TicketPercent}
+                  title="Belum ada voucher aktif"
+                  description="Voucher baru biasanya dibagikan menjelang event besar. Pantau halaman ini atau ikuti webinar gratis kami."
+                  action={<ButtonLink href="/events" variant="outline">Lihat event gratis</ButtonLink>}
+                />
+              )}
+            </section>
 
-      {loading ? (
-        <div className="flex flex-col items-center justify-center py-20">
-          <Loader2 size={40} className="text-indigo-500 animate-spin mb-4" />
-          <p className="text-sm font-bold text-slate-400 uppercase tracking-widest">Memuat Promo...</p>
-        </div>
-      ) : (
-        <div className="space-y-16">
-
-          {/* SECTION: VOUCHER DISKON AKTIF */}
-          {vouchers.length > 0 && (
-            <div>
-              <div className="flex items-center gap-2.5 mb-6">
-                <div className="w-9 h-9 rounded-xl bg-violet-50 dark:bg-violet-500/10 text-violet-600 dark:text-violet-400 flex items-center justify-center">
-                  <Ticket size={20} />
+            {ads.length > 0 && (
+              <section>
+                <SectionHeader eyebrow="Penawaran" title="Sedang berlangsung" />
+                <div className="grid grid-cols-1 gap-8">
+                  {ads.map((ad, n) => (
+                    <figure key={ad.id}>
+                      <div className="relative aspect-[2/1] overflow-hidden rounded-xl bg-sunken ring-1 ring-inset ring-line sm:aspect-[4/1]">
+                        <AdCreative ad={ad} format="banner" eager={n === 0} />
+                      </div>
+                      <figcaption className="mt-3 flex items-center justify-between gap-3">
+                        <span className="font-serif text-lg font-semibold text-ink">{ad.title || 'Promo Amania'}</span>
+                        {ad.url && <a href={ad.url} target="_blank" rel="sponsored noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-ink-2 hover:text-ink">Lihat promo<ArrowUpRight size={16} /></a>}
+                      </figcaption>
+                    </figure>
+                  ))}
                 </div>
-                <div>
-                  <h2 className="text-xl font-black text-slate-900 dark:text-white">Kupon Diskon Tersedia</h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Salin kode dan gunakan saat checkout pembelian</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {vouchers.map((v, idx) => (
-                  <motion.div
-                    key={v.id}
-                    initial={{ opacity: 0, y: 15 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: idx * 0.05 }}
-                    className="relative bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group"
-                  >
-                    {/* Background accent */}
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-violet-500/5 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none" />
-
-                    <div>
-                      {/* Badge Diskon */}
-                      <div className="flex items-center justify-between mb-4">
-                        <span className="px-3 py-1 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-full font-black text-xs border border-emerald-100 dark:border-emerald-500/20">
-                          {v.discount_type === 'percent' ? `${v.discount_value}% OFF` : `Potongan ${formatRupiah(v.discount_value)}`}
-                        </span>
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                          {v.applicable_to === 'all' ? 'Semua Produk' : v.applicable_to === 'e_product' ? 'E-Produk' : 'Kursus'}
-                        </span>
-                      </div>
-
-                      <h3 className="text-base font-black text-slate-900 dark:text-white mb-1.5 leading-snug">
-                        {v.name}
-                      </h3>
-
-                      {v.min_purchase > 0 && (
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">
-                          Min. belanja {formatRupiah(v.min_purchase)}
-                        </p>
-                      )}
-
-                      {v.expires_at && (
-                        <p className="text-[11px] text-slate-400 flex items-center gap-1 mb-4">
-                          <Clock size={12} /> Berlaku hingga {new Date(v.expires_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Copy Box */}
-                    <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-                      <div className="flex-1 bg-slate-50 dark:bg-slate-800 border border-dashed border-slate-200 dark:border-slate-700 px-3.5 py-2 rounded-xl font-mono font-black text-sm tracking-widest text-violet-600 dark:text-violet-400 truncate">
-                        {v.code}
-                      </div>
-                      <button
-                        onClick={() => handleCopy(v.code)}
-                        className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 shrink-0 ${
-                          copiedCode === v.code
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-violet-600 hover:bg-violet-700 text-white shadow-sm'
-                        }`}
-                      >
-                        {copiedCode === v.code ? <Check size={14} /> : <Copy size={14} />}
-                        {copiedCode === v.code ? 'Disalin' : 'Salin'}
-                      </button>
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* SECTION: BANNER IKLAN / PROMO */}
-          <div>
-            <div className="flex items-center gap-2.5 mb-6">
-              <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                <Megaphone size={20} />
-              </div>
-              <div>
-                <h2 className="text-xl font-black text-slate-900 dark:text-white">Banner Promo & Iklan</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Informasi program, event, dan penawaran mitra Amania</p>
-              </div>
-            </div>
-
-            {ads.length === 0 ? (
-              <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-[2.5rem] p-12 flex flex-col items-center justify-center text-center shadow-sm">
-                <Megaphone size={36} className="text-slate-300 dark:text-slate-600 mb-3" />
-                <h4 className="text-lg font-black text-slate-800 dark:text-slate-200 mb-1">Belum Ada Banner Iklan</h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Nantikan info penawaran menarik selanjutnya dari Amania.</p>
-              </div>
-            ) : (
-              <div className="columns-1 md:columns-2 lg:columns-3 gap-6 space-y-6">
-                {ads.map((ad, idx) => (
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: idx * 0.1 }}
-                    key={ad.id}
-                    className="break-inside-avoid relative group rounded-[2rem] overflow-hidden shadow-md dark:shadow-black/20 hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
-                  >
-                    {ad.url ? (
-                      <a href={ad.url} target="_blank" rel="noreferrer" className="block relative h-full w-full">
-                        <img loading="lazy" src={`${STORAGE_URL}/${ad.image_path}`} alt={ad.title} className="w-full h-auto object-cover group-hover:scale-105 transition-transform duration-500" />
-                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
-                          <span className="bg-white text-slate-900 px-5 py-2.5 rounded-xl font-bold text-sm shadow-xl flex items-center gap-2">
-                            Lihat Penawaran <ExternalLink size={16} />
-                          </span>
-                        </div>
-                      </a>
-                    ) : (
-                      <div className="block relative h-full w-full">
-                        <img loading="lazy" src={`${STORAGE_URL}/${ad.image_path}`} alt={ad.title} className="w-full h-auto object-cover group-hover:scale-[1.02] transition-transform duration-500" />
-                      </div>
-                    )}
-                  </motion.div>
-                ))}
-              </div>
+              </section>
             )}
           </div>
+        )}
+      </Container>
 
-        </div>
-      )}
-
-    </div>
+      <section className="border-t border-line bg-surface py-14">
+        <Container>
+          <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-ink-3">Cara memakai voucher</p>
+          <ol className="mt-8 grid gap-8 md:grid-cols-3 grid-cols-1">
+            {[
+              { icon: Copy, title: 'Salin kode', text: 'Tekan tombol salin pada voucher yang sesuai dengan produk yang ingin Anda beli.' },
+              { icon: ShoppingBag, title: 'Buka pembayaran', text: 'Pilih event, kursus, atau e-produk, lalu tekan tombol beli untuk membuka pembayaran.' },
+              { icon: ScanLine, title: 'Tempel & bayar', text: 'Tempel kode di kolom voucher. Total otomatis berkurang sebelum Anda memindai QRIS.' },
+            ].map(({ icon: Icon, title, text }, i) => (
+              <li key={title} className="flex gap-4">
+                <span className="font-serif text-3xl font-semibold leading-none text-accent">{i + 1}</span>
+                <div>
+                  <p className="flex items-center gap-2 font-serif text-lg font-semibold text-ink"><Icon size={17} className="text-ink-3" />{title}</p>
+                  <p className="mt-1 text-[14.5px] leading-relaxed text-ink-2">{text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </Container>
+      </section>
+    </>
   );
 }

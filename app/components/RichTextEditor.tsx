@@ -6,7 +6,6 @@ import dynamic from 'next/dynamic';
 import toast from 'react-hot-toast';
 import { Code2, Eye } from 'lucide-react';
 
-// @ts-ignore
 import 'react-quill-new/dist/quill.snow.css';
 import 'katex/dist/katex.min.css';
 
@@ -33,7 +32,7 @@ const ReactQuill = dynamic(
     Font.whitelist = FONTS;
     RQ.Quill.register(Font, true);
 
-    // @ts-ignore
+    // @ts-expect-error -- paket ini tidak menyertakan deklarasi tipe
     const ImageResize = (await import('quill-image-resize-module-react')).default;
     RQ.Quill.register('modules/imageResize', ImageResize);
 
@@ -88,7 +87,7 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
         } else {
           toast.error(data.message || 'Gagal mengunggah gambar', { id: loadingToast });
         }
-      } catch (error) {
+      } catch {
         toast.error('Terjadi kesalahan jaringan', { id: loadingToast });
       }
     };

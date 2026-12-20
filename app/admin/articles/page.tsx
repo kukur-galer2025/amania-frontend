@@ -32,7 +32,7 @@ export default function AdminArticlesPage() {
       const res = await apiFetch('/admin/articles');
       const data = await res.json();
       setArticles(data.data || []);
-    } catch (err) {
+    } catch {
       toast.error("Gagal mengambil daftar artikel");
     } finally {
       setLoading(false);
@@ -64,7 +64,7 @@ export default function AdminArticlesPage() {
       } else {
         toast.error("Gagal menghapus artikel", { id: loadToast });
       }
-    } catch (err) {
+    } catch {
       toast.error("Terjadi kesalahan koneksi", { id: loadToast });
     } finally {
       setIsDeleting(false);
@@ -108,7 +108,7 @@ export default function AdminArticlesPage() {
         </div>
         <Link 
           href="/admin/articles/create"
-          className="bg-indigo-600 text-white px-5 md:px-6 py-2.5 md:py-3 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold hover:bg-indigo-700 transition-all shadow-md md:shadow-lg shadow-indigo-100 flex items-center justify-center gap-2 group w-full sm:w-auto"
+          className="bg-indigo-600 text-white px-5 md:px-6 py-2.5 md:py-3 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold hover:bg-indigo-700 transition-all shadow-md md:shadow-lg shadow-slate-900/5 flex items-center justify-center gap-2 group w-full sm:w-auto"
         >
           <Plus size={16} className="md:w-[18px] md:h-[18px] group-hover:rotate-90 transition-transform" /> Tulis Artikel Baru
         </Link>
@@ -127,22 +127,22 @@ export default function AdminArticlesPage() {
             />
          </div>
          <div className="hidden sm:block">
-            <span className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest bg-slate-100 px-2.5 md:px-3 py-1.5 rounded-lg border border-slate-200">
+            <span className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-widest bg-slate-100 px-2.5 md:px-3 py-1.5 rounded-lg border border-slate-200">
               Total {filteredArticles.length} Konten
             </span>
          </div>
       </div>
 
       {/* 3. DATA TABLE AREA (Responsive Horizontal Scroll) */}
-      <div className="bg-white rounded-2xl md:rounded-[32px] border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+      <div className="bg-white rounded-2xl md:rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
         <div className="overflow-x-auto custom-scrollbar">
           <table className="min-w-full text-left border-collapse min-w-[700px]">
             <thead className="bg-slate-50 border-b border-slate-100">
               <tr>
-                <th className="px-4 md:px-8 py-4 md:py-5 text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-wider md:tracking-[0.2em]">Info Artikel</th>
-                <th className="px-4 md:px-8 py-4 md:py-5 text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-wider md:tracking-[0.2em]">Kategori</th>
-                <th className="px-4 md:px-8 py-4 md:py-5 text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-wider md:tracking-[0.2em]">Status</th>
-                <th className="px-4 md:px-8 py-4 md:py-5 text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-wider md:tracking-[0.2em] text-right">Aksi</th>
+                <th className="px-4 md:px-8 py-4 md:py-5 text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider md:tracking-[0.2em]">Info Artikel</th>
+                <th className="px-4 md:px-8 py-4 md:py-5 text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider md:tracking-[0.2em]">Kategori</th>
+                <th className="px-4 md:px-8 py-4 md:py-5 text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider md:tracking-[0.2em]">Status</th>
+                <th className="px-4 md:px-8 py-4 md:py-5 text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider md:tracking-[0.2em] text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50 font-medium">
@@ -173,7 +173,7 @@ export default function AdminArticlesPage() {
                       <div className="flex items-center gap-3 md:gap-4">
                         <div className="w-10 h-10 md:w-14 md:h-14 bg-slate-100 rounded-lg md:rounded-2xl overflow-hidden shrink-0 border border-slate-100 shadow-sm relative">
                           {article.image ? (
-                            <img loading="lazy" src={`${STORAGE_URL}/${article.image}`} alt="cover" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                            <img loading="lazy" src={`${STORAGE_URL}/${article.image}`} alt="cover" className="w-full h-full object-cover transition-transform duration-500" />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center text-slate-300"><ImageIcon size={16} className="md:w-5 md:h-5" /></div>
                           )}
@@ -187,7 +187,7 @@ export default function AdminArticlesPage() {
                       </div>
                     </td>
                     <td className="px-4 md:px-8 py-3 md:py-5 whitespace-nowrap">
-                      <span className="px-2 md:px-3 py-1 bg-slate-100 text-slate-600 border border-slate-200 rounded-md md:rounded-lg text-[9px] md:text-[10px] font-black uppercase tracking-tight">
+                      <span className="px-2 md:px-3 py-1 bg-slate-100 text-slate-600 border border-slate-200 rounded-md md:rounded-lg text-[9px] md:text-[10px] font-bold uppercase tracking-tight">
                         {article.category?.name || 'Uncategorized'}
                       </span>
                     </td>
@@ -239,7 +239,7 @@ export default function AdminArticlesPage() {
               >
                 <ChevronLeft size={16} className="md:w-[18px] md:h-[18px]" />
               </button>
-              <div className="px-3 md:px-4 py-1.5 md:py-2 bg-white border border-slate-200 rounded-lg md:rounded-xl text-[10px] md:text-xs font-black text-slate-700 shadow-sm min-w-[60px] md:min-w-[100px] text-center uppercase tracking-widest">
+              <div className="px-3 md:px-4 py-1.5 md:py-2 bg-white border border-slate-200 rounded-lg md:rounded-xl text-[10px] md:text-xs font-bold text-slate-700 shadow-sm min-w-[60px] md:min-w-[100px] text-center uppercase tracking-widest">
                  {currentPage} / {totalPages || 1}
               </div>
               <button
@@ -259,11 +259,11 @@ export default function AdminArticlesPage() {
         {isDeleteModalOpen && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => !isDeleting && setIsDeleteModalOpen(false)} className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" />
-            <motion.div initial={{ scale: 0.9, opacity: 0, y: 20 }} animate={{ scale: 1, opacity: 1, y: 0 }} exit={{ scale: 0.9, opacity: 0, y: 20 }} className="relative bg-white rounded-3xl md:rounded-[40px] p-6 md:p-10 shadow-2xl max-w-sm w-full z-10 border border-slate-100" >
+            <motion.div initial={{ scale: 0.9, opacity: 0, y: 20 }} animate={{ scale: 1, opacity: 1, y: 0 }} exit={{ scale: 0.9, opacity: 0, y: 20 }} className="relative bg-white rounded-3xl md:rounded-2xl p-6 md:p-10 shadow-2xl max-w-sm w-full z-10 border border-slate-100" >
               <div className="w-16 h-16 md:w-20 md:h-20 bg-rose-50 text-rose-500 rounded-full flex items-center justify-center mx-auto mb-4 md:mb-6 border border-rose-100">
                 <AlertCircle size={32} className="md:w-10 md:h-10" />
               </div>
-              <h3 className="text-xl md:text-2xl font-black text-slate-900 text-center mb-2 leading-tight">Hapus Artikel?</h3>
+              <h3 className="text-xl md:text-2xl font-bold text-slate-900 text-center mb-2 leading-tight">Hapus Artikel?</h3>
               <p className="text-slate-500 text-center text-xs md:text-sm mb-8 md:mb-10 leading-relaxed font-medium">
                 Tindakan ini tidak bisa dibatalkan. Konten akan dihapus selamanya dari Amania.
               </p>
@@ -271,7 +271,7 @@ export default function AdminArticlesPage() {
                 <button disabled={isDeleting} onClick={() => setIsDeleteModalOpen(false)} className="flex-1 py-3 md:py-4 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold text-slate-500 bg-slate-50 hover:bg-slate-100 transition-all border border-slate-200" >
                   Batal
                 </button>
-                <button disabled={isDeleting} onClick={handleDelete} className="flex-1 py-3 md:py-4 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold text-white bg-rose-500 hover:bg-rose-600 transition-all shadow-xl shadow-rose-200 flex items-center justify-center gap-2" >
+                <button disabled={isDeleting} onClick={handleDelete} className="flex-1 py-3 md:py-4 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold text-white bg-rose-500 hover:bg-rose-600 transition-all shadow-xl shadow-slate-900/5 flex items-center justify-center gap-2" >
                   {isDeleting ? <Loader2 size={16} className="animate-spin" /> : 'Ya, Hapus'}
                 </button>
               </div>

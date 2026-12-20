@@ -27,7 +27,7 @@ export default function AdminEProductCategoriesPage() {
       if (res.ok && json.success) {
         setCategories(json.data);
       }
-    } catch (error) {
+    } catch {
       toast.error('Gagal mengambil data kategori');
     } finally {
       setLoading(false);
@@ -78,7 +78,7 @@ export default function AdminEProductCategoriesPage() {
       } else {
         toast.error(json.message || "Gagal menyimpan kategori.", { id: loadToast });
       }
-    } catch (error) {
+    } catch {
       toast.error("Terjadi kesalahan server.", { id: loadToast });
     } finally {
       setIsSubmitting(false);
@@ -99,7 +99,7 @@ export default function AdminEProductCategoriesPage() {
       } else {
         toast.error(json.message || "Gagal menghapus kategori.", { id: loadToast });
       }
-    } catch (error) {
+    } catch {
       toast.error("Terjadi kesalahan.", { id: loadToast });
     }
   };
@@ -115,7 +115,7 @@ export default function AdminEProductCategoriesPage() {
                 <Layers size={24} />
             </div>
             <div>
-                <h1 className="text-xl font-black text-slate-900 tracking-tight">Kategori E-Produk</h1>
+                <h1 className="text-xl font-bold text-slate-900 tracking-tight">Kategori E-Produk</h1>
                 <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mt-1">Master Data</p>
             </div>
         </div>
@@ -176,7 +176,7 @@ export default function AdminEProductCategoriesPage() {
             <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col">
               
               <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/50">
-                <h2 className="text-lg font-black text-slate-900">{editingId ? 'Edit Kategori' : 'Tambah Kategori'}</h2>
+                <h2 className="text-lg font-bold text-slate-900">{editingId ? 'Edit Kategori' : 'Tambah Kategori'}</h2>
                 <button onClick={closeModal} className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-full transition-colors"><XCircle size={20} /></button>
               </div>
 

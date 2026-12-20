@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Award, Plus, Edit, Trash2, Loader2, CheckCircle2, XCircle, AlertCircle, Save
+  Award, Plus, Edit, Trash2, XCircle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiFetch } from '@/app/utils/api';
@@ -126,9 +126,9 @@ export default function CourseExamManager({ courseId }: { courseId: string }) {
   if (loading) return <div className="p-6 text-center text-slate-500">Memuat data ujian...</div>;
 
   return (
-    <div className="bg-white p-6 rounded-[1.5rem] border border-slate-200 shadow-sm mt-6">
+    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm mt-6">
       <div className="flex items-center justify-between mb-6 border-b border-slate-100 pb-4">
-        <h3 className="text-sm font-black text-slate-900 flex items-center gap-2"><Award size={16} className="text-amber-500" /> Ujian Akhir (Final Exam)</h3>
+        <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2"><Award size={16} className="text-amber-500" /> Ujian Akhir (Final Exam)</h3>
         {exam && (
            <span className="px-2 py-1 bg-emerald-100 text-emerald-600 rounded text-xs font-bold">{exam.questions?.length || 0} Soal</span>
         )}
@@ -148,11 +148,11 @@ export default function CourseExamManager({ courseId }: { courseId: string }) {
           {/* Exam Settings */}
           <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
             <div className="md:col-span-1">
-              <label className="block text-[10px] font-black text-slate-500 mb-1 uppercase">Judul Ujian</label>
+              <label className="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Judul Ujian</label>
               <input type="text" value={title} onChange={e => setTitle(e.target.value)} className="w-full border-slate-300 rounded-lg p-2 text-sm focus:ring-amber-500 focus:border-amber-500" />
             </div>
             <div className="md:col-span-1">
-              <label className="block text-[10px] font-black text-slate-500 mb-1 uppercase">Nilai Minimum Kelulusan</label>
+              <label className="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Nilai Minimum Kelulusan</label>
               <input type="number" min="0" max="100" value={passingScore} onChange={e => setPassingScore(e.target.value === '' ? '' : Number(e.target.value))} className="w-full border-slate-300 rounded-lg p-2 text-sm focus:ring-amber-500 focus:border-amber-500" />
             </div>
             <div className="md:col-span-1">
@@ -206,7 +206,7 @@ export default function CourseExamManager({ courseId }: { courseId: string }) {
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" />
               <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-2xl bg-white rounded-2xl p-6 overflow-y-auto max-h-[90vh]">
                  <div className="flex justify-between items-center mb-6">
-                    <h2 className="text-lg font-black">{questionModal.editing ? 'Edit Soal' : 'Tambah Soal Baru'}</h2>
+                    <h2 className="text-lg font-bold">{questionModal.editing ? 'Edit Soal' : 'Tambah Soal Baru'}</h2>
                     <button onClick={() => setQuestionModal({isOpen: false, editing: null})} className="text-slate-400 hover:text-rose-500"><XCircle size={24}/></button>
                  </div>
                  

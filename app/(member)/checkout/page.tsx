@@ -3,6 +3,8 @@ import { Suspense } from 'react';
 import CheckoutClient from './CheckoutClient';
 import { Loader2 } from 'lucide-react';
 
+import AuthGate from '@/app/components/AuthGate';
+
 export const metadata: Metadata = {
  title: 'Daftar Program | Amania Checkout',
  description: 'Amankan kursi Anda sekarang. Pilih opsi tiket Anda dan bergabunglah dengan program unggulan Amania Institute.',
@@ -11,14 +13,9 @@ export const metadata: Metadata = {
 
 export default function CheckoutPage() {
  return (
- // 🔥 Suspense wajib digunakan untuk menahan proses baca URL Parameter 🔥
- <Suspense fallback={
- <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0B1120] flex flex-col items-center justify-center gap-4">
- <Loader2 size={32} className="text-indigo-600 animate-spin"/>
- <span className="text-sm font-medium text-slate-500 dark:text-slate-400">Mempersiapkan jalur aman Amania...</span>
- </div>
- }>
- <CheckoutClient />
+ // Suspense diperlukan karena CheckoutClient membaca query string.
+ <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center text-ink-3"><Loader2 size={28} className="animate-spin" /></div>}>
+ <AuthGate feature="Pendaftaran Program" icon="ticket" description="Masuk atau buat akun gratis untuk mendaftar program ini. Data profil Anda akan terisi otomatis."><CheckoutClient /></AuthGate>
  </Suspense>
  );
 }

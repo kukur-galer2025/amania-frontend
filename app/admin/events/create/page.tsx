@@ -5,11 +5,8 @@ import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
-import { 
-  Save, ArrowLeft, Image as ImageIcon, Loader2, 
-  Calendar, MapPin, CreditCard, Link as LinkIcon, Award,
-  AlignLeft, FileText, Clock, Tag, Star, Zap, Info,
-  DollarSign, Users, AlertTriangle, Lock, Video
+import {
+  Save, ArrowLeft, Image as ImageIcon, Loader2, Calendar, MapPin, Link as LinkIcon, Award, AlignLeft, FileText, Clock, Tag, Star, Zap, Info, DollarSign, Users, AlertTriangle, Lock, Video
 } from 'lucide-react';
 import { apiFetch } from '@/app/utils/api'; 
 
@@ -164,7 +161,7 @@ export default function CreateEventPage() {
             toast.error(responseData.message || "Gagal membuat event", { id: loadToast });
         }
       }
-    } catch (err) {
+    } catch {
       toast.error("Terjadi kesalahan koneksi sistem", { id: loadToast });
     } finally {
       setLoading(false);
@@ -229,7 +226,7 @@ export default function CreateEventPage() {
               >
                 {imagePreview ? (
                   <>
-                    <img loading="lazy" src={imagePreview} alt="Preview" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                    <img loading="lazy" src={imagePreview} alt="Preview" className="w-full h-full object-cover transition-transform duration-700" />
                     <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-all duration-300 flex items-center justify-center">
                        <div className="bg-white px-3 md:px-4 py-1.5 md:py-2 rounded-lg shadow-sm flex items-center gap-1.5 md:gap-2 transform translate-y-2 group-hover:translate-y-0 transition-all duration-300">
                           <ImageIcon size={14} className="text-slate-700 md:w-4 md:h-4" /> 
@@ -238,7 +235,7 @@ export default function CreateEventPage() {
                     </div>
                   </>
                 ) : (
-                  <div className="text-center group-hover:scale-105 transition-transform duration-300">
+                  <div className="text-center transition-transform duration-300">
                     <div className={`w-10 h-10 md:w-12 md:h-12 bg-white rounded-lg md:rounded-xl shadow-sm border border-slate-200 flex items-center justify-center mx-auto mb-2 md:mb-3 transition-colors ${validationErrors.image ? 'text-rose-400' : 'text-slate-400 group-hover:text-indigo-600'}`}>
                       <ImageIcon size={18} className="md:w-5 md:h-5" />
                     </div>

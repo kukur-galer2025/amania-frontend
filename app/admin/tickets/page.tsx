@@ -45,7 +45,7 @@ export default function AdminTicketsPage() {
             setEventsList(json.events);
         }
       }
-    } catch (error) {
+    } catch {
       toast.error("Gagal memuat database tiket.");
     } finally {
       setLoadingList(false);
@@ -55,6 +55,8 @@ export default function AdminTicketsPage() {
   useEffect(() => {
     fetchRecentTickets();
     if (selectedEvent && inputRef.current) inputRef.current.focus();
+  // Sengaja hanya dijalankan saat dependensi di bawah berubah (muat data awal); fungsi di dalamnya dibuat ulang tiap render sehingga tidak dijadikan dependency.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedEvent]);
 
   const handleScan = async (e: React.FormEvent) => {
@@ -87,7 +89,7 @@ export default function AdminTicketsPage() {
       setSearchCode('');
       if (inputRef.current) inputRef.current.focus();
 
-    } catch (error) {
+    } catch {
       toast.error("Terjadi kesalahan koneksi.");
       setScanResult({ type: 'error' });
     } finally {
@@ -113,7 +115,7 @@ export default function AdminTicketsPage() {
         </p>
       </div>
 
-      <div className="bg-white p-4 md:p-6 rounded-xl md:rounded-2xl border border-indigo-100 shadow-sm shadow-indigo-100/50 mb-6 md:mb-8 flex flex-col md:flex-row items-center gap-3 md:gap-4">
+      <div className="bg-white p-4 md:p-6 rounded-xl md:rounded-2xl border border-indigo-100 shadow-sm shadow-slate-900/5 mb-6 md:mb-8 flex flex-col md:flex-row items-center gap-3 md:gap-4">
         <div className="w-10 h-10 md:w-12 md:h-12 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center shrink-0 border border-indigo-100">
             <Presentation size={20} className="md:w-6 md:h-6" />
         </div>
@@ -136,7 +138,7 @@ export default function AdminTicketsPage() {
         
         {/* KOLOM KIRI (SCANNER AREA) */}
         <div className="lg:col-span-5 space-y-6">
-          <div className={`bg-white p-5 md:p-6 rounded-xl md:rounded-2xl border transition-colors relative overflow-hidden ${!selectedEvent ? 'border-slate-200' : 'border-indigo-200 shadow-sm shadow-indigo-100'}`}>
+          <div className={`bg-white p-5 md:p-6 rounded-xl md:rounded-2xl border transition-colors relative overflow-hidden ${!selectedEvent ? 'border-slate-200' : 'border-indigo-200 shadow-sm shadow-slate-900/5'}`}>
             
             {!selectedEvent && (
                 <div className="absolute inset-0 bg-slate-50/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center text-center p-6">
@@ -174,7 +176,7 @@ export default function AdminTicketsPage() {
                     placeholder="Tembakkan Scanner..."
                     required
                     disabled={!selectedEvent}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-lg md:rounded-xl py-3 md:py-4 pl-10 md:pl-11 pr-4 text-sm md:text-base font-black text-slate-900 placeholder:font-medium placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white focus:border-indigo-500 transition-all uppercase tracking-widest shadow-inner disabled:opacity-50"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-lg md:rounded-xl py-3 md:py-4 pl-10 md:pl-11 pr-4 text-sm md:text-base font-bold text-slate-900 placeholder:font-medium placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white focus:border-indigo-500 transition-all uppercase tracking-widest shadow-inner disabled:opacity-50"
                     autoComplete="off"
                   />
                 </div>
@@ -188,7 +190,7 @@ export default function AdminTicketsPage() {
                 </button>
                 <button 
                   type="submit" disabled={isSearching || !searchCode || !selectedEvent}
-                  className="flex-1 bg-indigo-600 text-white font-bold text-xs md:text-sm py-2.5 md:py-3.5 rounded-lg md:rounded-xl hover:bg-indigo-700 shadow-md shadow-indigo-600/20 transition-all flex items-center justify-center gap-1.5 md:gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex-1 bg-indigo-600 text-white font-bold text-xs md:text-sm py-2.5 md:py-3.5 rounded-lg md:rounded-xl hover:bg-indigo-700 shadow-md shadow-slate-900/5 transition-all flex items-center justify-center gap-1.5 md:gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Cek Tiket
                 </button>
@@ -200,16 +202,16 @@ export default function AdminTicketsPage() {
           {scanResult.type === 'not_found' && (
             <div className="bg-rose-50 border border-rose-200 p-6 md:p-8 rounded-xl md:rounded-2xl text-center animate-in zoom-in-95 duration-300">
               <XCircle size={40} className="md:w-14 md:h-14 text-rose-500 mx-auto mb-3 md:mb-4" />
-              <h3 className="text-lg md:text-xl font-black text-rose-700 tracking-tight mb-1 md:mb-2">Tiket Bodong</h3>
+              <h3 className="text-lg md:text-xl font-bold text-rose-700 tracking-tight mb-1 md:mb-2">Tiket Bodong</h3>
               <p className="text-xs md:text-sm font-medium text-rose-600/80">Kode tiket tidak ditemukan dalam database.</p>
             </div>
           )}
 
           {/* HASIL SCAN (WRONG EVENT) */}
           {scanResult.type === 'wrong_event' && scanResult.data && (
-            <div className="bg-rose-50 border border-rose-200 p-6 md:p-8 rounded-xl md:rounded-2xl text-center animate-in zoom-in-95 duration-300 shadow-lg shadow-rose-500/10">
+            <div className="bg-rose-50 border border-rose-200 p-6 md:p-8 rounded-xl md:rounded-2xl text-center animate-in zoom-in-95 duration-300 shadow-lg shadow-slate-900/5">
               <AlertTriangle size={48} className="md:w-16 md:h-16 text-rose-500 mx-auto mb-3 md:mb-4 drop-shadow-sm" />
-              <h3 className="text-2xl md:text-3xl font-black text-rose-700 tracking-tight mb-1 md:mb-2">SALAH EVENT!</h3>
+              <h3 className="text-2xl md:text-3xl font-bold text-rose-700 tracking-tight mb-1 md:mb-2">SALAH EVENT!</h3>
               <p className="text-xs md:text-sm font-medium text-rose-600/80 mb-4 md:mb-6">Peserta ini mendaftar untuk event lain, bukan untuk event yang sedang dijaga saat ini.</p>
               
               <div className="bg-white rounded-lg md:rounded-xl p-4 md:p-5 text-left border border-rose-100 shadow-sm">
@@ -222,15 +224,15 @@ export default function AdminTicketsPage() {
 
           {/* HASIL SCAN (VERIFIED) */}
           {scanResult.type === 'verified' && scanResult.data && (
-            <div className="bg-emerald-50 border border-emerald-200 p-6 md:p-8 rounded-xl md:rounded-2xl text-center animate-in zoom-in-95 duration-300 shadow-lg shadow-emerald-500/10">
+            <div className="bg-emerald-50 border border-emerald-200 p-6 md:p-8 rounded-xl md:rounded-2xl text-center animate-in zoom-in-95 duration-300 shadow-lg shadow-slate-900/5">
               <CheckCircle2 size={48} className="md:w-16 md:h-16 text-emerald-500 mx-auto mb-3 md:mb-4 drop-shadow-sm" />
-              <h3 className="text-2xl md:text-3xl font-black text-emerald-700 tracking-tight mb-1">TIKET VALID</h3>
+              <h3 className="text-2xl md:text-3xl font-bold text-emerald-700 tracking-tight mb-1">TIKET VALID</h3>
               <p className="text-[10px] md:text-sm font-bold text-emerald-600/80 uppercase tracking-widest mb-4 md:mb-6 bg-emerald-100/50 inline-block px-2.5 py-1 rounded-md">{scanResult.data.ticket_code}</p>
               
               <div className="bg-white rounded-lg md:rounded-xl p-4 md:p-5 text-left border border-emerald-100 shadow-sm space-y-3 md:space-y-4">
                 <div>
                   <p className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5 md:mb-1">Identitas Peserta</p>
-                  <p className="text-sm md:text-base font-black text-slate-900">{scanResult.data.user.name}</p>
+                  <p className="text-sm md:text-base font-bold text-slate-900">{scanResult.data.user.name}</p>
                   <p className="text-[10px] md:text-xs font-medium text-slate-500">{scanResult.data.user.email}</p>
                 </div>
               </div>
@@ -241,7 +243,7 @@ export default function AdminTicketsPage() {
           {scanResult.type === 'pending' && scanResult.data && (
             <div className="bg-amber-50 border border-amber-200 p-6 md:p-8 rounded-xl md:rounded-2xl text-center animate-in zoom-in-95 duration-300">
               <Clock size={40} className="md:w-14 md:h-14 text-amber-500 mx-auto mb-3 md:mb-4" />
-              <h3 className="text-lg md:text-xl font-black text-amber-700 tracking-tight mb-1 md:mb-2">Belum Lunas</h3>
+              <h3 className="text-lg md:text-xl font-bold text-amber-700 tracking-tight mb-1 md:mb-2">Belum Lunas</h3>
               <p className="text-xs md:text-sm font-medium text-amber-600/80 mb-4 md:mb-6">Atas nama <strong className="text-amber-800">{scanResult.data.user.name}</strong> terdaftar, tapi belum disetujui kasir.</p>
               <p className="text-[10px] md:text-xs font-bold text-amber-800 bg-amber-200/50 py-1.5 md:py-2 px-2 rounded-lg border border-amber-200">Arahkan peserta ke meja Registrasi & Pembayaran.</p>
             </div>
@@ -283,7 +285,7 @@ export default function AdminTicketsPage() {
                         </div>
                         <div className="truncate">
                           <p className="text-xs md:text-sm font-bold text-slate-900 truncate">{ticket.user.name}</p>
-                          <p className="text-[9px] md:text-[11px] font-black text-indigo-600 mt-0.5 tracking-wider truncate">{ticket.ticket_code}</p>
+                          <p className="text-[9px] md:text-[11px] font-bold text-indigo-600 mt-0.5 tracking-wider truncate">{ticket.ticket_code}</p>
                         </div>
                       </div>
                       <div className="text-right shrink-0">

@@ -3,10 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  ArrowLeft, Save, Loader2, GraduationCap, Trash2, Plus,
-  ChevronDown, ChevronUp, Video, BookOpen, Edit, XCircle,
-  CheckCircle2, Eye, EyeOff, Image as ImageIcon, Grip,
-  PlayCircle, Clock, ExternalLink, AlertCircle, FileText, Type, Upload, Info, ShieldCheck
+  ArrowLeft, Save, Loader2, GraduationCap, Trash2, Plus, ChevronDown, ChevronUp, Video, BookOpen, Edit, XCircle, CheckCircle2, Eye, EyeOff, Image as ImageIcon, PlayCircle, Clock, AlertCircle, FileText, Type, Upload, Info, ShieldCheck
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiFetch } from '@/app/utils/api';
@@ -374,8 +371,8 @@ export default function AdminCourseEditPage() {
       } else {
         toast.error(json.message || 'Gagal menyimpan lesson.');
       }
-    } catch (err: any) {
-      toast.error(err?.message || 'Terjadi kesalahan server.');
+    } catch (err) {
+      toast.error((err as Error)?.message || 'Terjadi kesalahan server.');
     } finally {
       setLessonSaving(false);
       setUploadProgress(0);
@@ -441,10 +438,10 @@ export default function AdminCourseEditPage() {
             <ArrowLeft size={20} />
           </Link>
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-600 rounded-md text-[10px] font-black uppercase tracking-widest mb-1">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-600 rounded-md text-[10px] font-bold uppercase tracking-widest mb-1">
               <GraduationCap size={12} /> Kelola Kursus
             </div>
-            <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight truncate max-w-[400px]">{title || 'Edit Kursus'}</h1>
+            <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight truncate max-w-[400px]">{title || 'Edit Kursus'}</h1>
           </div>
         </div>
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 w-full sm:w-auto">
@@ -470,17 +467,17 @@ export default function AdminCourseEditPage() {
 
         {/* LEFT: Course Info */}
         <div className="xl:col-span-1 space-y-6">
-          <div className="bg-white p-6 rounded-[1.5rem] border border-slate-200 shadow-sm space-y-5">
-            <h3 className="text-sm font-black text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2"><GraduationCap size={16} className="text-emerald-500" /> Info Kursus</h3>
+          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+            <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2"><GraduationCap size={16} className="text-emerald-500" /> Info Kursus</h3>
 
             <div>
-              <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Judul <span className="text-rose-500">*</span></label>
+              <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Judul <span className="text-rose-500">*</span></label>
               <input type="text" value={title || ''} onChange={(e) => setTitle(e.target.value)} placeholder="Masukkan judul kursus yang menarik" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-inner" />
               <p className="text-[10px] text-slate-400 mt-1.5 flex items-center gap-1"><Info size={10} /> Judul yang menarik dan deskriptif, maks 255 karakter</p>
             </div>
 
             <div>
-              <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Kategori <span className="text-rose-500">*</span></label>
+              <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Kategori <span className="text-rose-500">*</span></label>
               <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all cursor-pointer shadow-inner appearance-none">
                 <option value="" disabled>-- Pilih Kategori --</option>
                 {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -490,7 +487,7 @@ export default function AdminCourseEditPage() {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Level</label>
+                <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Level</label>
                 <select value={level} onChange={(e) => setLevel(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all cursor-pointer shadow-inner appearance-none">
                   <option value="beginner">Pemula</option>
                   <option value="intermediate">Menengah</option>
@@ -499,7 +496,7 @@ export default function AdminCourseEditPage() {
                 <p className="text-[10px] text-slate-400 mt-1 flex items-center gap-1"><Info size={10} /> Tingkat kesulitan</p>
               </div>
               <div>
-                <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Harga (Rp)</label>
+                <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Harga (Rp)</label>
                 <input type="number" min="0" value={price ?? ''} onChange={(e) => setPrice(e.target.value)} placeholder="0 = Gratis" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-inner" />
                 <p className="text-[10px] text-slate-400 mt-1 flex items-center gap-1"><Info size={10} /> 0 = Gratis</p>
               </div>
@@ -525,7 +522,7 @@ export default function AdminCourseEditPage() {
 
             {/* Thumbnail */}
             <div>
-              <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Thumbnail</label>
+              <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Thumbnail</label>
               {existingThumbnail && !thumbnail && (
                 <div className="mb-3 rounded-xl overflow-hidden border border-slate-200">
                   <img loading="lazy" src={`${STORAGE_URL}/${existingThumbnail}`} alt="Thumbnail" className="w-full h-32 object-cover" />
@@ -545,7 +542,7 @@ export default function AdminCourseEditPage() {
 
             {/* Description */}
             <div>
-              <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Deskripsi</label>
+              <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Deskripsi</label>
               <div className="bg-white rounded-xl overflow-hidden border border-slate-200 focus-within:ring-2 focus-within:ring-emerald-500/20 focus-within:border-emerald-500 shadow-sm transition-all">
                 <ReactQuill theme="snow" value={description} onChange={setDescription} modules={quillModules} placeholder="Deskripsi kursus..." className="min-h-[150px]" />
               </div>
@@ -555,9 +552,9 @@ export default function AdminCourseEditPage() {
 
         {/* RIGHT: Section & Lesson Manager */}
         <div className="xl:col-span-2 space-y-6">
-          <div className="bg-white p-6 rounded-[1.5rem] border border-slate-200 shadow-sm">
+          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
             <div className="flex items-center justify-between mb-6">
-              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2"><BookOpen size={16} className="text-emerald-500" /> Kurikulum Kursus</h3>
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2"><BookOpen size={16} className="text-emerald-500" /> Kurikulum Kursus</h3>
               <button onClick={() => openSectionModal()} className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition-colors shadow-sm">
                 <Plus size={14} /> Tambah Section
               </button>
@@ -582,7 +579,7 @@ export default function AdminCourseEditPage() {
                       onClick={() => toggleSection(section.id)}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs font-black shrink-0">
+                        <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs font-bold shrink-0">
                           {sIdx + 1}
                         </div>
                         <div className="min-w-0">
@@ -634,17 +631,17 @@ export default function AdminCourseEditPage() {
                                     <div className="flex-1 min-w-0">
                                       <p className="text-sm font-bold text-slate-800 truncate">{lesson.title}</p>
                                       <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                                        <span className={`text-[9px] font-black px-1.5 py-0.5 rounded ${lType === 'text' ? 'bg-sky-50 text-sky-600 border border-sky-100' : lType === 'file' ? 'bg-amber-50 text-amber-600 border border-amber-100' : 'bg-indigo-50 text-indigo-600 border border-indigo-100'}`}>
+                                        <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${lType === 'text' ? 'bg-sky-50 text-sky-600 border border-sky-100' : lType === 'file' ? 'bg-amber-50 text-amber-600 border border-amber-100' : 'bg-indigo-50 text-indigo-600 border border-indigo-100'}`}>
                                           {lType === 'text' ? 'ARTIKEL' : lType === 'file' ? 'FILE' : 'VIDEO'}
                                         </span>
                                         {lesson.duration_minutes > 0 && (
                                           <span className="text-[10px] font-bold text-slate-400 flex items-center gap-0.5"><Clock size={10} /> {lesson.duration_minutes} menit</span>
                                         )}
                                         {lesson.is_preview && (
-                                          <span className="text-[9px] font-black text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-100">PREVIEW</span>
+                                          <span className="text-[9px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-100">PREVIEW</span>
                                         )}
                                         {lesson.video_path && (
-                                          <span className="text-[9px] font-black text-teal-600 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-100 flex items-center gap-0.5"><ShieldCheck size={9} /> PROTECTED</span>
+                                          <span className="text-[9px] font-bold text-teal-600 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-100 flex items-center gap-0.5"><ShieldCheck size={9} /> PROTECTED</span>
                                         )}
                                       </div>
                                     </div>
@@ -682,22 +679,22 @@ export default function AdminCourseEditPage() {
         {sectionModal.isOpen && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSectionModal({ isOpen: false, editing: null })} className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" />
-            <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-md bg-white rounded-[2rem] shadow-2xl overflow-hidden">
+            <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden">
               <div className="px-8 py-5 border-b border-slate-200 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center"><BookOpen size={20} /></div>
-                  <h2 className="text-lg font-black text-slate-900">{sectionModal.editing ? 'Edit Section' : 'Tambah Section Baru'}</h2>
+                  <h2 className="text-lg font-bold text-slate-900">{sectionModal.editing ? 'Edit Section' : 'Tambah Section Baru'}</h2>
                 </div>
                 <button onClick={() => setSectionModal({ isOpen: false, editing: null })} className="w-9 h-9 flex items-center justify-center text-slate-400 hover:text-rose-500 bg-slate-100 hover:bg-rose-50 rounded-full transition-colors"><XCircle size={20} /></button>
               </div>
               <div className="p-6 md:p-8 space-y-5">
                 <div>
-                  <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Judul Section / Bab <span className="text-rose-500">*</span></label>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Judul Section / Bab <span className="text-rose-500">*</span></label>
                   <input type="text" value={sectionTitle || ''} onChange={(e) => setSectionTitle(e.target.value)} placeholder="Cth: Bab 1 — Pengenalan React" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-inner" onKeyDown={(e) => { if (e.key === 'Enter') handleSaveSection(); }} />
                 </div>
                 <div className="flex justify-end gap-3">
                   <button onClick={() => setSectionModal({ isOpen: false, editing: null })} className="px-5 py-2.5 text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">Batal</button>
-                  <button onClick={handleSaveSection} disabled={sectionSaving} className="flex items-center gap-2 px-6 py-2.5 text-sm font-black text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-all shadow-sm disabled:opacity-70 active:scale-95">
+                  <button onClick={handleSaveSection} disabled={sectionSaving} className="flex items-center gap-2 px-6 py-2.5 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-all shadow-sm disabled:opacity-70 active:scale-95">
                     {sectionSaving ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
                     {sectionSaving ? 'Menyimpan...' : 'Simpan'}
                   </button>
@@ -713,14 +710,14 @@ export default function AdminCourseEditPage() {
         {lessonModal.isOpen && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setLessonModal({ isOpen: false, sectionId: null, editingLesson: null })} className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" />
-            <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-2xl bg-white rounded-2xl sm:rounded-[2rem] shadow-2xl overflow-hidden flex flex-col max-h-[95vh] sm:max-h-[90vh]">
+            <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-2xl bg-white rounded-2xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[95vh] sm:max-h-[90vh]">
               <div className="px-5 sm:px-8 py-4 sm:py-5 border-b border-slate-200 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-3">
                   <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${lessonType === 'text' ? 'bg-sky-100 text-sky-600' : lessonType === 'file' ? 'bg-amber-100 text-amber-600' : 'bg-indigo-100 text-indigo-600'}`}>
                     {lessonType === 'text' ? <Type size={20} /> : lessonType === 'file' ? <FileText size={20} /> : <Video size={20} />}
                   </div>
                   <div>
-                    <h2 className="text-lg font-black text-slate-900">{lessonModal.editingLesson ? 'Edit Lesson' : 'Tambah Lesson Baru'}</h2>
+                    <h2 className="text-lg font-bold text-slate-900">{lessonModal.editingLesson ? 'Edit Lesson' : 'Tambah Lesson Baru'}</h2>
                     <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">
                       {lessonType === 'text' ? 'Artikel / Teks' : lessonType === 'file' ? 'File Lampiran' : 'Video YouTube'}
                     </p>
@@ -733,7 +730,7 @@ export default function AdminCourseEditPage() {
 
                 {/* Lesson Type Selector */}
                 <div>
-                  <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Tipe Konten <span className="text-rose-500">*</span></label>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Tipe Konten <span className="text-rose-500">*</span></label>
                   <div className="grid grid-cols-3 gap-2">
                     {[
                       { val: 'video' as const, label: 'Video', icon: <Video size={16} />, color: 'indigo' },
@@ -761,7 +758,7 @@ export default function AdminCourseEditPage() {
 
                 {/* Title */}
                 <div>
-                  <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Judul Lesson <span className="text-rose-500">*</span></label>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Judul Lesson <span className="text-rose-500">*</span></label>
                   <input type="text" value={lessonTitle || ''} onChange={(e) => setLessonTitle(e.target.value)} placeholder="Cth: Apa itu React?" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all shadow-inner" />
                   <p className="text-[10px] text-slate-400 mt-1 flex items-center gap-1"><Info size={10} /> Nama lesson yang akan ditampilkan di kurikulum</p>
                 </div>
@@ -771,7 +768,7 @@ export default function AdminCourseEditPage() {
                   <>
                     {/* Toggle: YouTube vs Upload */}
                     <div>
-                      <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Sumber Video</label>
+                      <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Sumber Video</label>
                       <div className="flex rounded-xl overflow-hidden border border-slate-200 shadow-sm">
                         <button type="button" onClick={() => setVideoSource('youtube')} className={`flex-1 py-2.5 text-xs font-bold transition-colors ${videoSource === 'youtube' ? 'bg-indigo-600 text-white' : 'bg-slate-50 text-slate-500 hover:bg-slate-100'}`}>
                           🎬 YouTube URL
@@ -788,7 +785,7 @@ export default function AdminCourseEditPage() {
                     {videoSource === 'youtube' ? (
                       <>
                         <div>
-                          <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">YouTube URL <span className="text-rose-500">*</span></label>
+                          <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">YouTube URL <span className="text-rose-500">*</span></label>
                           <input key="youtube-input" type="text" value={lessonYoutubeUrl} onChange={(e) => setLessonYoutubeUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=..." className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all shadow-inner font-mono" />
                           <p className="text-[10px] text-slate-400 mt-1.5 flex items-center gap-1"><Info size={10} /> Support: youtube.com/watch?v=xxx, youtu.be/xxx, atau ID langsung. Bisa unlisted.</p>
                         </div>
@@ -813,7 +810,7 @@ export default function AdminCourseEditPage() {
                     ) : (
                       <>
                         <div>
-                          <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Upload File Video <span className="text-rose-500">*</span></label>
+                          <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Upload File Video <span className="text-rose-500">*</span></label>
                           <input
                             key="upload-input"
                             type="file"
@@ -841,7 +838,7 @@ export default function AdminCourseEditPage() {
                 {/* TEXT CONTENT */}
                 {lessonType === 'text' && (
                   <div>
-                    <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Konten Artikel <span className="text-rose-500">*</span></label>
+                    <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Konten Artikel <span className="text-rose-500">*</span></label>
                     <div className="bg-white rounded-xl overflow-hidden border border-slate-200 focus-within:ring-2 focus-within:ring-sky-500/20 focus-within:border-sky-500 shadow-sm transition-all">
                       <ReactQuill theme="snow" value={lessonTextContent} onChange={setLessonTextContent} modules={quillModules} placeholder="Tulis konten artikel/materi..." className="min-h-[200px]" />
                     </div>
@@ -852,7 +849,7 @@ export default function AdminCourseEditPage() {
                 {/* FILE CONTENT */}
                 {lessonType === 'file' && (
                   <div>
-                    <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Upload File <span className="text-rose-500">*</span></label>
+                    <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Upload File <span className="text-rose-500">*</span></label>
                     {lessonModal.editingLesson?.file_name && !lessonFile && (
                       <div className="mb-3 p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center gap-3">
                         <FileText size={18} className="text-amber-600 shrink-0" />
@@ -879,7 +876,7 @@ export default function AdminCourseEditPage() {
                 {/* Duration & Preview */}
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Durasi (menit)</label>
+                    <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Durasi (menit)</label>
                     <input type="number" min="0" value={lessonDuration ?? ''} onChange={(e) => setLessonDuration(e.target.value)} placeholder="0" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all shadow-inner" />
                     <p className="text-[10px] text-slate-400 mt-1 flex items-center gap-1"><Info size={10} /> Estimasi waktu</p>
                   </div>
@@ -906,11 +903,11 @@ export default function AdminCourseEditPage() {
                          uploadProgress <= 95 ? '🔗 Menggabungkan file...' :
                          '💾 Menyimpan data lesson...'}
                       </span>
-                      <span className="text-indigo-700 font-black">{uploadProgress}%</span>
+                      <span className="text-indigo-700 font-bold">{uploadProgress}%</span>
                     </div>
                     <div className="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
                       <motion.div
-                        className="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 rounded-full relative overflow-hidden"
+                        className="h-full bg-indigo-500 rounded-full relative overflow-hidden hover:bg-indigo-600"
                         initial={{ width: '0%' }}
                         animate={{ width: `${uploadProgress}%` }}
                         transition={{ duration: 0.3, ease: 'easeOut' }}
@@ -935,7 +932,7 @@ export default function AdminCourseEditPage() {
                   <button onClick={() => setLessonModal({ isOpen: false, sectionId: null, editingLesson: null })} disabled={lessonSaving} className="px-5 py-2.5 text-sm font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl transition-colors disabled:opacity-50">
                     Batal
                   </button>
-                  <button onClick={handleSaveLesson} disabled={lessonSaving} className="flex items-center gap-2 px-6 py-2.5 text-sm font-black text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-all shadow-sm disabled:opacity-70 active:scale-95">
+                  <button onClick={handleSaveLesson} disabled={lessonSaving} className="flex items-center gap-2 px-6 py-2.5 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-all shadow-sm disabled:opacity-70 active:scale-95">
                     {lessonSaving ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
                     {lessonSaving ? (uploadProgress > 0 && uploadProgress < 100 ? `Mengupload ${uploadProgress}%` : 'Menyimpan...') : 'Simpan Lesson'}
                   </button>
@@ -955,7 +952,7 @@ export default function AdminCourseEditPage() {
               <div className="w-16 h-16 bg-rose-100 text-rose-500 rounded-full flex items-center justify-center mx-auto mb-4">
                 <AlertCircle size={32} />
               </div>
-              <h2 className="text-xl font-black text-slate-900 mb-2">Hapus Section / Bab?</h2>
+              <h2 className="text-xl font-bold text-slate-900 mb-2">Hapus Section / Bab?</h2>
               <p className="text-sm text-slate-500 mb-6">
                 Apakah Anda yakin ingin menghapus section ini beserta <strong className="text-rose-500">SEMUA LESSON</strong> di dalamnya? Tindakan ini tidak dapat dibatalkan.
               </p>
@@ -963,7 +960,7 @@ export default function AdminCourseEditPage() {
                 <button onClick={() => setDeleteSectionModalOpen(false)} className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition-colors">
                   Batal
                 </button>
-                <button onClick={confirmDeleteSection} className="flex-1 py-3 bg-rose-500 hover:bg-rose-600 text-white font-bold rounded-xl transition-colors shadow-lg shadow-rose-500/30">
+                <button onClick={confirmDeleteSection} className="flex-1 py-3 bg-rose-500 hover:bg-rose-600 text-white font-bold rounded-xl transition-colors shadow-lg shadow-slate-900/5">
                   Ya, Hapus!
                 </button>
               </div>
@@ -981,7 +978,7 @@ export default function AdminCourseEditPage() {
               <div className="w-16 h-16 bg-rose-100 text-rose-500 rounded-full flex items-center justify-center mx-auto mb-4">
                 <AlertCircle size={32} />
               </div>
-              <h2 className="text-xl font-black text-slate-900 mb-2">Hapus Lesson?</h2>
+              <h2 className="text-xl font-bold text-slate-900 mb-2">Hapus Lesson?</h2>
               <p className="text-sm text-slate-500 mb-6">
                 Apakah Anda yakin ingin menghapus lesson ini secara permanen?
               </p>
@@ -989,7 +986,7 @@ export default function AdminCourseEditPage() {
                 <button onClick={() => setDeleteLessonModalOpen(false)} className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition-colors">
                   Batal
                 </button>
-                <button onClick={confirmDeleteLesson} className="flex-1 py-3 bg-rose-500 hover:bg-rose-600 text-white font-bold rounded-xl transition-colors shadow-lg shadow-rose-500/30">
+                <button onClick={confirmDeleteLesson} className="flex-1 py-3 bg-rose-500 hover:bg-rose-600 text-white font-bold rounded-xl transition-colors shadow-lg shadow-slate-900/5">
                   Ya, Hapus!
                 </button>
               </div>

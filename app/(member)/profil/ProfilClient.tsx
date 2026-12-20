@@ -1,309 +1,158 @@
 "use client";
-import { safeStorage } from '@/app/utils/safeStorage';
 
-import React, { useEffect, useState, useRef } from 'react';
-import { User, Mail, Lock, Camera, Save, Loader2, CheckCircle2, AlertCircle, FileText, X, ShieldCheck, Phone } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { apiFetch } from '@/app/utils/api';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { Camera, Eye, EyeOff, Loader2, Save } from 'lucide-react';
+import toast from 'react-hot-toast';
+
+import { apiFetch, AUTH_CHANGED_EVENT } from '@/app/utils/api';
+import { safeStorage } from '@/app/utils/safeStorage';
+import { Button, Container, PageHeader, Skeleton } from '@/app/components/ui/primitives';
+import { avatarFallback, avatarUrl, cx } from '@/app/components/ui/format';
+
+type Form = { name: string; email: string; phone: string; bio: string; password: string; password_confirmation: string };
+type StoredUser = { name?: string; email?: string; phone?: string | null; bio?: string | null; avatar?: string | null; role?: string };
+
+const inputCls = 'h-11 w-full rounded-xl border border-line bg-paper px-4 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-3 focus:border-accent';
+
+function Field({ label, hint, children, className }: { label: string; hint?: string; children: React.ReactNode; className?: string }) {
+  return (
+    <label className={cx('block', className)}>
+      <span className="text-sm font-medium text-ink">{label}</span>
+      <span className="mt-2 block">{children}</span>
+      {hint && <span className="mt-1.5 block text-[12.5px] text-ink-3">{hint}</span>}
+    </label>
+  );
+}
+
+function Section({ title, lead, children }: { title: string; lead: string; children: React.ReactNode }) {
+  return (
+    <section className="grid gap-6 border-b border-line py-10 first:pt-0 last:border-0 md:grid-cols-[16rem_1fr] md:gap-10">
+      <div>
+        <h2 className="font-serif text-xl font-semibold text-ink">{title}</h2>
+        <p className="mt-1.5 text-[14px] leading-relaxed text-ink-3">{lead}</p>
+      </div>
+      <div className="min-w-0">{children}</div>
+    </section>
+  );
+}
 
 export default function ProfilClient() {
- const [user, setUser] = useState<any>(null);
- const [loading, setLoading] = useState(false);
- const [toast, setToast] = useState({ show: false, type: '', text: '' });
- 
- const [formData, setFormData] = useState({
- name: '', email: '', phone: '', password: '', password_confirmation: '', bio: ''
- });
- 
- const [avatarFile, setAvatarFile] = useState<File | null>(null);
- const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
- const fileInputRef = useRef<HTMLInputElement>(null);
+  const [user, setUser] = useState<StoredUser | null>(null);
+  const [form, setForm] = useState<Form>({ name: '', email: '', phone: '', bio: '', password: '', password_confirmation: '' });
+  const [avatar, setAvatar] = useState<File | null>(null);
+  const [showPw, setShowPw] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
- const STORAGE_URL = process.env.NEXT_PUBLIC_STORAGE_URL || 'http://127.0.0.1:8000/storage';
+  useEffect(() => {
+    try {
+      const u: StoredUser | null = JSON.parse(safeStorage.getItem('user') || 'null');
+      if (!u) return;
+      setUser(u);
+      setForm((f) => ({ ...f, name: u.name || '', email: u.email || '', phone: u.phone || '', bio: u.bio || '' }));
+    } catch { /* data lokal rusak: biarkan kosong */ }
+  }, []);
 
- useEffect(() => {
- const userData = safeStorage.getItem('user');
- if (userData) {
- const parsedUser = JSON.parse(userData);
- setUser(parsedUser);
- setFormData({ 
- ...formData, 
- name: parsedUser.name, 
- email: parsedUser.email,
- phone: parsedUser.phone || '', 
- bio: parsedUser.bio || ''
- });
- 
- if (parsedUser.avatar) {
- setAvatarPreview(
- parsedUser.avatar.startsWith('http') 
- ? parsedUser.avatar 
- : `${STORAGE_URL}/${parsedUser.avatar}`
- );
- } else {
- setAvatarPreview(`https://ui-avatars.com/api/?name=${encodeURIComponent(parsedUser.name)}&background=4f46e5&color=fff&size=200`);
- }
- }
- }, []);
+  const preview = useMemo(() => (avatar ? URL.createObjectURL(avatar) : null), [avatar]);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
- const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
- setFormData({ ...formData, [e.target.name]: e.target.value });
- };
+  const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const dirty = !!user && (form.name !== (user.name || '') || form.email !== (user.email || '') || form.phone !== (user.phone || '') || form.bio !== (user.bio || '') || !!form.password || !!avatar);
 
- const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
- if (e.target.files && e.target.files[0]) {
- const file = e.target.files[0];
- setAvatarFile(file);
- setAvatarPreview(URL.createObjectURL(file)); 
- }
- };
+  const pickAvatar = (f?: File) => {
+    if (!f) return;
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/jpg'].includes(f.type)) { toast.error('Gunakan gambar JPG, PNG, atau WEBP.'); return; }
+    if (f.size > 5 * 1024 * 1024) { toast.error('Ukuran foto maksimal 5 MB.'); return; }
+    setAvatar(f);
+  };
 
- const showToast = (type: string, text: string) => {
- setToast({ show: true, type, text });
- setTimeout(() => {
- setToast(prev => ({ ...prev, show: false }));
- }, 4000); 
- };
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (form.password && form.password !== form.password_confirmation) { toast.error('Konfirmasi kata sandi tidak cocok.'); return; }
+    setSaving(true);
+    try {
+      const fd = new FormData();
+      fd.append('name', form.name);
+      fd.append('email', form.email);
+      fd.append('phone', form.phone);
+      fd.append('bio', form.bio);
+      if (form.password) { fd.append('password', form.password); fd.append('password_confirmation', form.password_confirmation); }
+      if (avatar) fd.append('avatar', avatar);
+      const res = await apiFetch('/profile/update', { method: 'POST', body: fd });
+      const json = await res.json();
+      if (json.success) {
+        safeStorage.setItem('user', JSON.stringify(json.data));
+        setUser(json.data);
+        setAvatar(null);
+        setForm((f) => ({ ...f, password: '', password_confirmation: '' }));
+        window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
+        toast.success('Profil berhasil diperbarui.');
+      } else {
+        toast.error(json.message || 'Gagal memperbarui profil.');
+      }
+    } catch {
+      toast.error('Gagal terhubung ke server.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
- const handleSubmit = async (e: React.FormEvent) => {
- e.preventDefault();
- if (formData.password && formData.password !== formData.password_confirmation) {
- return showToast('error', 'Konfirmasi kata sandi tidak cocok.');
- }
+  if (!user) return <Container size="narrow" className="py-12"><Skeleton className="h-10 w-64" /><Skeleton className="mt-10 h-72 w-full rounded-2xl" /></Container>;
 
- setLoading(true);
+  return (
+    <>
+      <PageHeader eyebrow="Profil" title="Pengaturan akun" lead="Data ini dipakai untuk tiket, sertifikat, dan komunikasi dengan Anda. Pastikan nama dan gelar sudah benar." crumbs={[{ label: 'Profil' }]} />
 
- const submitData = new FormData();
- submitData.append('name', formData.name);
- submitData.append('email', formData.email);
- submitData.append('phone', formData.phone);
- submitData.append('bio', formData.bio);
- if (formData.password) {
- submitData.append('password', formData.password);
- submitData.append('password_confirmation', formData.password_confirmation);
- }
- if (avatarFile) {
- submitData.append('avatar', avatarFile);
- }
+      <Container className="py-10 pb-32 md:py-14">
+        <form onSubmit={submit}>
+          <Section title="Foto profil" lead="Tampil di header, ulasan, dan papan peringkat.">
+            <div className="flex items-center gap-5">
+              <button type="button" onClick={() => fileRef.current?.click()} className="group relative h-24 w-24 shrink-0 overflow-hidden rounded-full ring-1 ring-line" aria-label="Ganti foto profil">
+                <img src={preview || avatarUrl(user)} onError={avatarFallback(user.name)} alt="" className="h-full w-full object-cover" />
+                <span className="absolute inset-0 flex items-center justify-center bg-navy/50 text-white opacity-0 transition-opacity group-hover:opacity-100"><Camera size={22} /></span>
+              </button>
+              <div>
+                <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}><Camera size={14} />Ganti foto</Button>
+                <p className="mt-2 text-[12.5px] text-ink-3">JPG, PNG, atau WEBP · maks. 5 MB</p>
+                {avatar && <button type="button" onClick={() => setAvatar(null)} className="mt-1 text-[12.5px] font-medium text-red-600 hover:underline">Batalkan</button>}
+              </div>
+              <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { pickAvatar(e.target.files?.[0]); e.target.value = ''; }} />
+            </div>
+          </Section>
 
- try {
- const res = await apiFetch('/profile/update', {
- method: 'POST',
- headers: {
- 'Accept': 'application/json',
- 'Content-Type': '' 
- },
- body: submitData
- });
+          <Section title="Data diri" lead="Nama ditulis persis seperti yang ingin tercetak di sertifikat, lengkap dengan gelar.">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              <Field label="Nama lengkap & gelar" className="sm:col-span-2"><input required value={form.name} onChange={set('name')} className={inputCls} placeholder="Dr. Nama Lengkap, M.Pd." autoComplete="name" /></Field>
+              <Field label="Email"><input required type="email" value={form.email} onChange={set('email')} className={inputCls} autoComplete="email" /></Field>
+              <Field label="Nomor WhatsApp" hint="Untuk konfirmasi pembayaran & info event."><input type="tel" value={form.phone} onChange={set('phone')} className={inputCls} placeholder="08xxxxxxxxxx" autoComplete="tel" /></Field>
+              <Field label="Bio singkat" className="sm:col-span-2"><textarea value={form.bio} onChange={set('bio')} rows={3} className={cx(inputCls, 'h-auto resize-none py-3')} placeholder="Mis. Dosen Teknik Informatika di Universitas …" /></Field>
+            </div>
+          </Section>
 
- const data = await res.json();
+          <Section title="Kata sandi" lead="Kosongkan bila tidak ingin mengganti kata sandi.">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              <Field label="Kata sandi baru">
+                <span className="relative block">
+                  <input type={showPw ? 'text' : 'password'} value={form.password} onChange={set('password')} className={cx(inputCls, 'pr-11')} autoComplete="new-password" minLength={8} />
+                  <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? 'Sembunyikan' : 'Tampilkan'} className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink">{showPw ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+                </span>
+              </Field>
+              <Field label="Ulangi kata sandi">
+                <input type={showPw ? 'text' : 'password'} value={form.password_confirmation} onChange={set('password_confirmation')} className={cx(inputCls, form.password_confirmation && form.password !== form.password_confirmation && 'border-red-400')} autoComplete="new-password" />
+              </Field>
+            </div>
+          </Section>
 
- if (data.success) {
- safeStorage.setItem('user', JSON.stringify(data.data));
- showToast('success', 'Profil Anda berhasil diperbarui!');
- 
- setTimeout(() => {
- window.location.reload();
- }, 1500);
- } else {
- showToast('error', data.message || 'Gagal memperbarui profil.');
- }
- } catch (err) {
- showToast('error', 'Gagal terhubung ke server. Pastikan API menyala.');
- } finally {
- setLoading(false);
- }
- };
-
- if (!user) return null;
-
- return (
- <div className="max-w-5xl mx-auto pb-28 md:pb-24 font-sans animate-in fade-in duration-500 w-full min-w-0">
- 
- {/* ── FLOATING TOAST NOTIFICATION ── */}
- <div className="fixed top-4 md:top-8 left-4 right-4 md:left-0 md:right-0 z-[100] flex justify-center pointer-events-none">
- <AnimatePresence>
- {toast.show && (
- <motion.div
- initial={{ opacity: 0, y: -40, scale: 0.8 }}
- animate={{ opacity: 1, y: 0, scale: 1 }}
- exit={{ opacity: 0, y: -20, scale: 0.8 }}
- transition={{ type:"spring", stiffness: 500, damping: 30 }}
- className="pointer-events-auto flex items-center gap-3 px-4 md:px-5 py-3 md:py-4 rounded-2xl shadow-2xl dark:shadow-black/25 shadow-slate-900/10 border border-slate-100 dark:border-slate-700/50 bg-white dark:bg-[#111827] min-w-[300px] max-w-sm w-full"
- >
- <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${toast.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400'}`}>
- {toast.type === 'success' ? <CheckCircle2 size={20} strokeWidth={2.5} /> : <AlertCircle size={20} strokeWidth={2.5} />}
- </div>
- <div className="flex-1 pr-2 min-w-0">
- <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-tight mb-0.5 truncate">
- {toast.type === 'success' ? 'Berhasil Tersimpan' : 'Terjadi Kesalahan'}
- </h4>
- <p className="text-[11px] md:text-xs font-medium text-slate-500 dark:text-slate-400 leading-relaxed">{toast.text}</p>
- </div>
- <button 
- onClick={() => setToast({ ...toast, show: false })} 
- className="text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:text-slate-300 p-2 bg-slate-50 dark:bg-[#111827] hover:bg-slate-100 dark:hover:bg-slate-700 dark:bg-slate-700/50 rounded-full shrink-0"
- >
- <X size={14} strokeWidth={2.5} />
- </button>
- </motion.div>
- )}
- </AnimatePresence>
- </div>
-
- {/* ── OVERLAY LOADING ── */}
- <AnimatePresence>
- {loading && (
- <motion.div 
- initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
- className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[90] flex items-center justify-center w-full min-w-0 p-4"
- >
- <motion.div initial={{ scale: 0.9 }} animate={{ scale: 1 }} className="bg-white dark:bg-[#111827] px-6 md:px-8 py-5 md:py-6 rounded-[1.5rem] shadow-2xl dark:shadow-black/25 flex flex-col items-center gap-4 border border-slate-100 dark:border-slate-700/50 min-w-[200px]">
- <Loader2 className="animate-spin text-indigo-600 dark:text-indigo-400" size={36} strokeWidth={2.5} />
- <span className="text-xs md:text-sm font-bold tracking-wide text-slate-700 dark:text-slate-300">Menyimpan data...</span>
- </motion.div>
- </motion.div>
- )}
- </AnimatePresence>
-
- {/* ── HEADER SECTION ── */}
- <div className="pt-4 md:pt-8 pb-6 md:pb-8 border-b border-slate-200 dark:border-slate-700/50 mb-8 md:mb-10 px-4 md:px-0">
- <h1 className="text-2xl md:text-3xl lg:text-4xl font-black text-slate-900 dark:text-white tracking-tight">Pengaturan Profil</h1>
- <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1.5 md:mt-2">Kelola informasi publik dan keamanan akun Amania Anda.</p>
- </div>
-
- {/* ── FORM SETTINGS ── */}
- <form onSubmit={handleSubmit} className="space-y-8 md:space-y-12 px-4 md:px-0 w-full min-w-0">
- 
- {/* SECTION 1: PROFIL PUBLIK */}
- <div className="flex flex-col lg:flex-row gap-6 lg:gap-10 w-full min-w-0">
- <div className="w-full lg:w-[280px] shrink-0">
- <h3 className="text-sm md:text-base font-bold text-slate-900 dark:text-white mb-1.5 md:mb-2">Profil Publik</h3>
- <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Informasi ini akan ditampilkan secara publik di forum dan tercetak pada E-Certificate Amania Anda.</p>
- </div>
- 
- <div className="flex-1 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 rounded-[2rem] p-5 md:p-8 shadow-[0_10px_30px_-15px_rgba(0,0,0,0.05)] w-full min-w-0">
- 
- {/* Foto Profil Responsif (Tengah di HP, Kiri di Desktop) */}
- <div className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-4 sm:gap-6 mb-8 border-b border-slate-100 dark:border-slate-700/50 pb-8">
- <div className="relative group cursor-pointer shrink-0" onClick={() => fileInputRef.current?.click()}>
- <div className="w-24 h-24 md:w-28 md:h-28 rounded-full overflow-hidden border-2 border-slate-100 dark:border-slate-700/50 shadow-md dark:shadow-black/15 bg-slate-50 dark:bg-[#111827] relative group-hover:ring-4 group-hover:ring-indigo-100 transition-transform">
- {avatarPreview ? (
- <img loading="lazy" src={avatarPreview} alt="Preview" className="w-full h-full object-cover"/>
- ) : (
- <User size={40} className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-slate-300 dark:text-slate-500"/>
- )}
- <div className="absolute inset-0 bg-slate-900/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white backdrop-blur-sm">
- <Camera size={24} />
- </div>
- </div>
- </div>
- <div className="flex-1 flex flex-col items-center sm:items-start justify-center pt-2">
- <h4 className="text-sm md:text-base font-bold text-slate-900 dark:text-white">Foto Profil</h4>
- <p className="text-[10px] md:text-xs text-slate-500 dark:text-slate-400 mt-1 mb-3.5 max-w-xs">Rekomendasi rasio 1:1 (Persegi). Ukuran maksimal 5MB (JPG/PNG).</p>
- <button type="button" onClick={() => fileInputRef.current?.click()} className="px-4 py-2 bg-slate-900 hover:bg-indigo-600 text-white rounded-xl text-xs font-bold shadow-sm dark:shadow-black/10">
- Pilih Foto Baru
- </button>
- <input type="file" ref={fileInputRef} onChange={handleFileChange} accept="image/png, image/jpeg, image/webp" className="hidden"/>
- </div>
- </div>
-
- {/* Input Nama & Bio */}
- <div className="space-y-5 md:space-y-6 w-full min-w-0">
- <div>
- <label className="block text-[10px] md:text-[11px] font-black text-slate-500 dark:text-slate-400 mb-2 uppercase tracking-widest">Nama Lengkap Sesuai Gelar</label>
- <div className="relative">
- <User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-400" size={18} />
- <input type="text" name="name" value={formData.name} onChange={handleChange} required 
- className="w-full bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-50 dark:hover:bg-slate-700/50 dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 rounded-xl py-3 pl-11 pr-4 text-sm font-semibold text-slate-800 dark:text-slate-200 focus:bg-white dark:bg-[#111827] focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 dark:focus:ring-indigo-500/20 transition-transform shadow-inner"/>
- </div>
- </div>
- 
- <div>
- <label className="block text-[10px] md:text-[11px] font-black text-slate-500 dark:text-slate-400 mb-2 uppercase tracking-widest">Tentang Saya (Bio Pendek)</label>
- <div className="relative">
- <FileText className="absolute left-4 top-3.5 text-slate-400 dark:text-slate-400" size={18} />
- <textarea 
- name="bio" value={formData.bio} onChange={handleChange} rows={4} placeholder="Ceritakan latar belakang pendidikan atau profesi Anda..."
- className="w-full bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-50 dark:hover:bg-slate-700/50 dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 rounded-xl py-3 pl-11 pr-4 text-sm font-medium text-slate-800 dark:text-slate-200 focus:bg-white dark:bg-[#111827] focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 dark:focus:ring-indigo-500/20 transition-transform resize-none placeholder:text-slate-400 dark:placeholder:text-slate-500 dark:text-slate-400 shadow-inner"
- />
- </div>
- </div>
- </div>
-
- </div>
- </div>
-
- <div className="h-px bg-slate-200 w-full"/>
-
- {/* SECTION 2: KEAMANAN & KONTAK */}
- <div className="flex flex-col lg:flex-row gap-6 lg:gap-10 w-full min-w-0">
- <div className="w-full lg:w-[280px] shrink-0">
- <h3 className="text-sm md:text-base font-bold text-slate-900 dark:text-white mb-1.5 md:mb-2 flex items-center gap-2">
- <ShieldCheck size={18} className="text-indigo-600 dark:text-indigo-400"/> Kontak & Keamanan
- </h3>
- <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Perbarui email aktif, nomor telepon (WhatsApp), dan ganti kata sandi untuk keamanan ekstra.</p>
- </div>
- 
- <div className="flex-1 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 rounded-[2rem] p-5 md:p-8 shadow-[0_10px_30px_-15px_rgba(0,0,0,0.05)] space-y-6 md:space-y-8 w-full min-w-0">
- 
- {/* Kontak Group */}
- <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6">
- <div>
- <label className="block text-[10px] md:text-[11px] font-black text-slate-500 dark:text-slate-400 mb-2 uppercase tracking-widest">Alamat Email</label>
- <div className="relative">
- <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-400" size={18} />
- <input type="email" name="email" value={formData.email} onChange={handleChange} required 
- className="w-full bg-slate-50 dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 rounded-xl py-3 pl-11 pr-4 text-sm font-semibold text-slate-500 dark:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 dark:focus:ring-indigo-500/20 transition-transform shadow-inner"/>
- </div>
- </div>
- 
- <div>
- <label className="block text-[10px] md:text-[11px] font-black text-slate-500 dark:text-slate-400 mb-2 uppercase tracking-widest">Nomor HP / WhatsApp</label>
- <div className="relative">
- <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-400" size={18} />
- <input type="tel" name="phone" value={formData.phone} onChange={handleChange} placeholder="08123456789"
- className="w-full bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-50 dark:hover:bg-slate-700/50 dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 rounded-xl py-3 pl-11 pr-4 text-sm font-semibold text-slate-800 dark:text-slate-200 focus:bg-white dark:bg-[#111827] focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 dark:focus:ring-indigo-500/20 transition-transform placeholder:text-slate-400 dark:placeholder:text-slate-500 dark:text-slate-400 shadow-inner"/>
- </div>
- </div>
- </div>
-
- {/* Keamanan Group */}
- <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6 pt-6 border-t border-slate-100 dark:border-slate-700/50">
- <div>
- <label className="block text-[10px] md:text-[11px] font-black text-slate-500 dark:text-slate-400 mb-2 uppercase tracking-widest">Kata Sandi Baru</label>
- <div className="relative">
- <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-400" size={18} />
- <input type="password" name="password" value={formData.password} onChange={handleChange} placeholder="Kosongkan jika tidak diubah" minLength={8} 
- className="w-full bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-50 dark:hover:bg-slate-700/50 dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 rounded-xl py-3 pl-11 pr-4 text-sm font-medium focus:bg-white dark:bg-[#111827] focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 dark:focus:ring-indigo-500/20 transition-transform placeholder:text-slate-400 dark:placeholder:text-slate-500 dark:text-slate-400 shadow-inner"/>
- </div>
- </div>
-
- <div>
- <label className="block text-[10px] md:text-[11px] font-black text-slate-500 dark:text-slate-400 mb-2 uppercase tracking-widest">Konfirmasi Sandi Baru</label>
- <div className="relative">
- <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-400" size={18} />
- <input type="password" name="password_confirmation" value={formData.password_confirmation} onChange={handleChange} placeholder="Ketik ulang sandi baru" minLength={8} 
- className="w-full bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-50 dark:hover:bg-slate-700/50 dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 rounded-xl py-3 pl-11 pr-4 text-sm font-medium focus:bg-white dark:bg-[#111827] focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 dark:focus:ring-indigo-500/20 transition-transform placeholder:text-slate-400 dark:placeholder:text-slate-500 dark:text-slate-400 shadow-inner"/>
- </div>
- </div>
- </div>
-
- </div>
- </div>
-
- {/* ── BOTTOM FLOATING ACTION BAR ── */}
- <div className="fixed sm:sticky bottom-0 sm:bottom-6 left-0 right-0 sm:mt-12 bg-white dark:bg-slate-800/90 sm:bg-white dark:bg-slate-800/80 backdrop-blur-xl border-t sm:border border-slate-200 dark:border-slate-700/50 px-5 sm:px-8 py-4 sm:py-5 sm:rounded-[1.5rem] shadow-[0_-10px_30px_rgba(0,0,0,0.05)] sm:shadow-lg dark:shadow-black/20 flex items-center justify-between z-40 sm:z-auto w-full min-w-0">
- <div className="min-w-0 pr-4">
- <p className="text-sm md:text-base font-black text-slate-900 dark:text-white truncate">Simpan Perubahan</p>
- <p className="text-[10px] md:text-xs text-slate-500 dark:text-slate-400 hidden md:block">Pastikan data yang Anda masukkan valid dan aktif.</p>
- </div>
- <button type="submit" disabled={loading} className="bg-slate-900 text-white px-6 md:px-8 py-3 md:py-3.5 rounded-xl text-xs md:text-sm font-bold hover:bg-indigo-600 transition-transform shadow-md dark:shadow-black/15 flex items-center gap-2 shrink-0 disabled:opacity-70">
- <Save size={16} /> <span className="hidden sm:inline">Simpan</span>
- </button>
- </div>
-
- </form>
- </div>
- );
+          <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur md:static md:mt-4 md:border-0 md:bg-transparent md:backdrop-blur-none">
+            <div className="mx-auto flex max-w-7xl items-center justify-end gap-3 px-4 py-3 md:px-0 md:py-0">
+              <Link href="/support" className="mr-auto hidden text-sm text-ink-3 hover:text-ink md:block">Butuh bantuan?</Link>
+              <span className="text-[13px] text-ink-3">{dirty ? 'Ada perubahan belum disimpan' : 'Semua tersimpan'}</span>
+              <Button type="submit" disabled={!dirty || saving}>{saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}Simpan</Button>
+            </div>
+          </div>
+        </form>
+      </Container>
+    </>
+  );
 }

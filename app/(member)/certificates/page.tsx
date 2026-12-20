@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
-import CertificatesClient from './CertificatesClient';
+import CertificatesClient from './CertificatesClient';
+import AuthGate from '@/app/components/AuthGate';
 
 export const metadata: Metadata = {
  title: 'E-Certificate Saya | Amania',
@@ -17,5 +18,5 @@ export const metadata: Metadata = {
 };
 
 export default function CertificatesPage() {
- return <CertificatesClient />;
+ return <AuthGate feature="Sertifikat" icon="award" description="Unduh e-sertifikat dari program yang telah Anda selesaikan."><CertificatesClient /></AuthGate>;
 }

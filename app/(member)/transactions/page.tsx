@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
-import TransactionsClient from './TransactionsClient';
+import TransactionsClient from './TransactionsClient';
+import AuthGate from '@/app/components/AuthGate';
 
 export const metadata: Metadata = {
  title: 'Riwayat Transaksi | Amania',
@@ -16,5 +17,5 @@ export const metadata: Metadata = {
 };
 
 export default function TransactionsPage() {
- return <TransactionsClient />;
+ return <AuthGate feature="Riwayat Transaksi" icon="card" description="Pantau status pembayaran dan unggah ulang bukti transfer bila diperlukan."><TransactionsClient /></AuthGate>;
 }

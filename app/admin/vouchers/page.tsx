@@ -3,8 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Plus, Edit, Trash2, XCircle, Loader2, Ticket,
-  Search, ToggleLeft, ToggleRight, Tag, Calendar, Users
+  Plus, Edit, Trash2, XCircle, Loader2, Ticket, Search, ToggleLeft, ToggleRight, Users
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiFetch } from '@/app/utils/api';
@@ -192,7 +191,7 @@ export default function AdminVouchersPage() {
             <Ticket size={24} />
           </div>
           <div>
-            <h1 className="text-xl font-black text-slate-900 tracking-tight">Kelola Voucher</h1>
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight">Kelola Voucher</h1>
             <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mt-1">
               {vouchers.length} voucher terdaftar
             </p>
@@ -240,7 +239,7 @@ export default function AdminVouchersPage() {
               <tr><td colSpan={8} className="px-6 py-12 text-center text-slate-500">
                 <Ticket size={40} className="mx-auto mb-3 text-slate-300" />
                 <p className="font-semibold text-slate-700">Belum ada voucher</p>
-                <p className="text-xs text-slate-400 mt-1">Klik "Buat Voucher" untuk membuat voucher baru</p>
+                <p className="text-xs text-slate-400 mt-1">Klik &quot;Buat Voucher&quot; untuk membuat voucher baru</p>
               </td></tr>
             ) : (
               filtered.map(v => (
@@ -312,7 +311,7 @@ export default function AdminVouchersPage() {
               className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
 
               <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/50">
-                <h2 className="text-lg font-black text-slate-900">
+                <h2 className="text-lg font-bold text-slate-900">
                   {editingId ? 'Edit Voucher' : 'Buat Voucher Baru'}
                 </h2>
                 <button onClick={closeModal} className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-full transition-colors">

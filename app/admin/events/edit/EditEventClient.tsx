@@ -1,19 +1,14 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  Save, ArrowLeft, Image as ImageIcon, Loader2, 
-  Calendar, MapPin, CreditCard, Link as LinkIcon, 
-  Settings, BookOpen, Plus, FileText, Video, Trash2, 
-  UserPlus, Camera, AlertTriangle, Users, DollarSign, Award,
-  ChevronRight, PlusCircle, AlignLeft, Building, Hash, 
-  User, Tag, Star, Clock, Briefcase, Zap, Info, X, Lock, QrCode
-} from 'lucide-react'; 
+import {
+  Save, Image as ImageIcon, Loader2, Calendar, MapPin, CreditCard, Link as LinkIcon, Settings, BookOpen, FileText, Video, Trash2, UserPlus, Camera, AlertTriangle, Users, DollarSign, Award, ChevronRight, PlusCircle, AlignLeft, Building, Hash, User, Tag, Star, Clock, Briefcase, Zap, Info, X, Lock, QrCode
+} from 'lucide-react';
 import { apiFetch } from '@/app/utils/api'; 
 import { safeStorage } from '@/app/utils/safeStorage';
 
@@ -45,7 +40,6 @@ const formatSubmitDate = (dt: string) => {
 };
 
 export default function EditEventClient() {
-  const router = useRouter();
   
   const searchParams = useSearchParams();
   const eventId = searchParams.get('id');
@@ -178,6 +172,8 @@ export default function EditEventClient() {
 
   useEffect(() => { 
       if(eventId) fetchEventData(); 
+  // Sengaja hanya dijalankan saat dependensi di bawah berubah (muat data awal); fungsi di dalamnya dibuat ulang tiap render sehingga tidak dijadikan dependency.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId]);
 
   const handleBankChange = (index: number, field: string, value: string) => {
@@ -469,7 +465,7 @@ export default function EditEventClient() {
                 <p className="text-xs md:text-sm text-slate-500 mb-6 md:mb-8 leading-relaxed px-2">Tindakan ini tidak dapat dibatalkan. Apakah Anda yakin ingin menghapus data ini dari sistem?</p>
                 <div className="flex w-full gap-2.5 md:gap-3">
                   <button onClick={() => setDeleteModal({ isOpen: false, id: null, endpoint: null })} disabled={isDeleting} className="flex-1 py-2.5 md:py-3 bg-slate-100 text-slate-700 font-bold text-xs md:text-sm rounded-xl hover:bg-slate-200 transition-colors disabled:opacity-50">Batal</button>
-                  <button onClick={confirmDelete} disabled={isDeleting} className="flex-1 py-2.5 md:py-3 bg-rose-600 text-white font-bold text-xs md:text-sm rounded-xl hover:bg-rose-700 shadow-lg shadow-rose-600/25 transition-all flex items-center justify-center gap-2 disabled:opacity-50">
+                  <button onClick={confirmDelete} disabled={isDeleting} className="flex-1 py-2.5 md:py-3 bg-rose-600 text-white font-bold text-xs md:text-sm rounded-xl hover:bg-rose-700 shadow-lg shadow-slate-900/5 transition-all flex items-center justify-center gap-2 disabled:opacity-50">
                     {isDeleting ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
                     {isDeleting ? 'Menghapus...' : 'Ya, Hapus'}
                   </button>
@@ -539,7 +535,7 @@ export default function EditEventClient() {
                     <div onClick={() => fileInputRef.current?.click()} className={`relative w-full aspect-video md:aspect-[21/9] rounded-xl border-2 border-dashed flex items-center justify-center cursor-pointer overflow-hidden group transition-colors ${validationErrors.image ? 'border-rose-400 bg-rose-50 hover:border-rose-500' : 'border-slate-300 hover:border-indigo-500 bg-slate-50'}`}>
                       {imagePreview ? (
                         <>
-                          <img loading="lazy" src={imagePreview} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" alt="Banner" />
+                          <img loading="lazy" src={imagePreview} className="w-full h-full object-cover transition-transform duration-500" alt="Banner" />
                           <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                              <div className="bg-white px-3 md:px-4 py-1.5 md:py-2 rounded-lg shadow-sm flex items-center gap-1.5 md:gap-2 transform translate-y-2 group-hover:translate-y-0 transition-all duration-300">
                                 <ImageIcon size={14} className="text-slate-700 md:w-4 md:h-4" /> <span className="text-[10px] md:text-xs font-semibold text-slate-700">Ganti Gambar</span>

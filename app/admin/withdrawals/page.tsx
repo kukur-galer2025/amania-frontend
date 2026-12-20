@@ -1,11 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { apiFetch } from '@/app/utils/api';
 import { safeStorage } from '@/app/utils/safeStorage';
 import {
-  CreditCard, Loader2, CheckCircle2, Clock, XCircle, Search, 
-  UploadCloud, FileText, Landmark, DollarSign, Wallet, Eye, AlertCircle
+  Loader2, CheckCircle2, Clock, XCircle, Landmark, DollarSign, Wallet, Eye, AlertCircle
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -167,12 +166,12 @@ export default function WithdrawalsPage() {
         <>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-black text-slate-900 tracking-tight">Penarikan Dana</h1>
+              <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Penarikan Dana</h1>
               <p className="text-sm font-medium text-slate-500 mt-1">Kelola pendapatan dan ajukan pencairan ke rekening Anda.</p>
             </div>
             <button 
               onClick={() => setShowRequestModal(true)}
-              className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-indigo-200 transition-all flex items-center gap-2"
+              className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-slate-900/5 transition-all flex items-center gap-2"
             >
               <Landmark size={18} /> Ajukan Penarikan
             </button>
@@ -205,25 +204,25 @@ export default function WithdrawalsPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm relative overflow-hidden group">
-              <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:scale-110 transition-transform"><Wallet size={64} /></div>
+              <div className="absolute top-0 right-0 p-4 opacity-5 transition-transform"><Wallet size={64} /></div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Saldo Tersedia</p>
-              <p className="text-2xl font-black text-slate-900 mt-2">{formatRp(stats.available_balance)}</p>
+              <p className="text-2xl font-bold text-slate-900 mt-2">{formatRp(stats.available_balance)}</p>
               <p className="text-[10px] font-bold text-slate-400 mt-1">Sisa saldo bersih 70%</p>
             </div>
             <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm relative overflow-hidden group">
-              <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:scale-110 transition-transform"><Clock size={64} /></div>
+              <div className="absolute top-0 right-0 p-4 opacity-5 transition-transform"><Clock size={64} /></div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Menunggu Diproses</p>
-              <p className="text-2xl font-black text-amber-600 mt-2">{formatRp(stats.total_pending)}</p>
+              <p className="text-2xl font-bold text-amber-600 mt-2">{formatRp(stats.total_pending)}</p>
             </div>
             <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm relative overflow-hidden group">
-              <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:scale-110 transition-transform"><CheckCircle2 size={64} /></div>
+              <div className="absolute top-0 right-0 p-4 opacity-5 transition-transform"><CheckCircle2 size={64} /></div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Berhasil Ditarik</p>
-              <p className="text-2xl font-black text-emerald-600 mt-2">{formatRp(stats.total_withdrawn)}</p>
+              <p className="text-2xl font-bold text-emerald-600 mt-2">{formatRp(stats.total_withdrawn)}</p>
             </div>
             <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm relative overflow-hidden group">
-              <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:scale-110 transition-transform"><DollarSign size={64} /></div>
+              <div className="absolute top-0 right-0 p-4 opacity-5 transition-transform"><DollarSign size={64} /></div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Pendapatan</p>
-              <p className="text-2xl font-black text-slate-900 mt-2">{formatRp(stats.total_revenue)}</p>
+              <p className="text-2xl font-bold text-slate-900 mt-2">{formatRp(stats.total_revenue)}</p>
               <p className="text-[10px] font-bold text-slate-400 mt-1">Penghasilan bersih 70%</p>
             </div>
           </div>
@@ -231,21 +230,21 @@ export default function WithdrawalsPage() {
       ) : (
         <>
           <div>
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Verifikasi Penarikan</h1>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Verifikasi Penarikan</h1>
             <p className="text-sm font-medium text-slate-500 mt-1">Kelola dan proses pengajuan dana dari kreator.</p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Pengajuan Menunggu</p>
-              <p className="text-2xl font-black text-amber-600 mt-2">{stats.total_pending_requests} Pengajuan</p>
+              <p className="text-2xl font-bold text-amber-600 mt-2">{stats.total_pending_requests} Pengajuan</p>
             </div>
             <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Nominal Menunggu</p>
-              <p className="text-2xl font-black text-amber-600 mt-2">{formatRp(stats.total_pending_amount)}</p>
+              <p className="text-2xl font-bold text-amber-600 mt-2">{formatRp(stats.total_pending_amount)}</p>
             </div>
             <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Telah Dibayar</p>
-              <p className="text-2xl font-black text-emerald-600 mt-2">{formatRp(stats.total_paid_amount)}</p>
+              <p className="text-2xl font-bold text-emerald-600 mt-2">{formatRp(stats.total_paid_amount)}</p>
             </div>
           </div>
         </>
@@ -316,7 +315,7 @@ export default function WithdrawalsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => !submitting && setShowRequestModal(false)} />
           <div className="relative bg-white rounded-3xl p-6 md:p-8 w-full max-w-md shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-            <h2 className="text-xl font-black text-slate-900 mb-1">Ajukan Penarikan</h2>
+            <h2 className="text-xl font-bold text-slate-900 mb-1">Ajukan Penarikan</h2>
             <p className="text-sm text-slate-500 mb-6">Saldo tersedia: <strong className="text-slate-800">{formatRp(stats.available_balance)}</strong></p>
             <form onSubmit={handleRequest} className="space-y-4">
               <div>
@@ -355,11 +354,11 @@ export default function WithdrawalsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => !submitting && setShowApproveModal(false)} />
           <div className="relative bg-white rounded-3xl p-6 md:p-8 w-full max-w-md shadow-2xl">
-            <h2 className="text-xl font-black text-slate-900 mb-1">Proses Pencairan</h2>
+            <h2 className="text-xl font-bold text-slate-900 mb-1">Proses Pencairan</h2>
             <p className="text-sm text-slate-500 mb-4">Upload bukti transfer untuk pengajuan dari <strong>{selectedWd.user?.name}</strong>.</p>
             <div className="p-4 bg-slate-50 rounded-xl border border-slate-100 mb-6">
               <p className="text-xs text-slate-500 mb-1">Total Transfer:</p>
-              <p className="text-2xl font-black text-emerald-600 mb-3">{formatRp(selectedWd.amount)}</p>
+              <p className="text-2xl font-bold text-emerald-600 mb-3">{formatRp(selectedWd.amount)}</p>
               <p className="text-xs text-slate-500">Tujuan:</p>
               <p className="text-sm font-bold text-slate-800">{selectedWd.bank_name}</p>
               <p className="text-sm font-bold text-slate-800">{selectedWd.bank_account_number} a.n {selectedWd.bank_account_name}</p>
@@ -386,7 +385,7 @@ export default function WithdrawalsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => !submitting && setShowRejectModal(false)} />
           <div className="relative bg-white rounded-3xl p-6 md:p-8 w-full max-w-md shadow-2xl">
-            <h2 className="text-xl font-black text-slate-900 mb-1">Tolak Pencairan</h2>
+            <h2 className="text-xl font-bold text-slate-900 mb-1">Tolak Pencairan</h2>
             <p className="text-sm text-slate-500 mb-6">Berikan alasan mengapa penarikan ini ditolak.</p>
             <form onSubmit={handleReject} className="space-y-4">
               <div>

@@ -14,11 +14,7 @@ export const metadata: Metadata = {
 
 export default function ResetSandiPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center bg-white text-indigo-600">
-        <Loader2 size={40} className="animate-spin" />
-      </div>
-    }>
+    <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-paper text-ink-3"><Loader2 size={28} className="animate-spin" /></div>}>
       <ResetSandiClient />
     </Suspense>
   );

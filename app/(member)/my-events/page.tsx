@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
-import MyEventsClient from './MyEventsClient';
+import MyEventsClient from './MyEventsClient';
+import AuthGate from '@/app/components/AuthGate';
 
 export const metadata: Metadata = {
  title: 'Kelas Saya | Amania',
@@ -17,5 +18,5 @@ export const metadata: Metadata = {
 };
 
 export default function MyEventsPage() {
- return <MyEventsClient />;
+ return <AuthGate feature="Event Saya" icon="ticket" description="Lihat jadwal, tautan kelas, rekaman, dan materi dari semua webinar dan event yang Anda ikuti."><MyEventsClient /></AuthGate>;
 }

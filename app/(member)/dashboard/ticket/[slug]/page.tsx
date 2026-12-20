@@ -3,6 +3,8 @@ import { Suspense } from 'react';
 import ETicketClient from './ETicketClient';
 import { Loader2 } from 'lucide-react';
 
+import AuthGate from '@/app/components/AuthGate';
+
 export const metadata: Metadata = {
  title: 'E-Ticket | Amania Member Area',
  description: 'Akses tiket elektronik resmi Amania Anda di sini. Simpan dan tunjukkan tiket ini saat acara berlangsung.',
@@ -19,14 +21,9 @@ export default async function ETicketServerPage({
  const resolvedParams = await params;
 
  return (
- <Suspense fallback={
- <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 w-full">
- <Loader2 className="animate-spin text-indigo-600" size={32} />
- <span className="text-sm font-medium text-slate-500 dark:text-slate-400">Mempersiapkan E-Ticket...</span>
- </div>
- }>
+ <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center text-ink-3"><Loader2 size={28} className="animate-spin" /></div>}>
  {/* Lempar slug langsung ke komponen client */}
- <ETicketClient slug={resolvedParams.slug} />
+ <AuthGate feature="E-Ticket" icon="ticket" description="Lihat dan unduh e-ticket untuk program yang Anda ikuti."><ETicketClient slug={resolvedParams.slug} /></AuthGate>
  </Suspense>
  );
 }

@@ -1,597 +1,365 @@
 "use client";
-import { safeStorage } from '@/app/utils/safeStorage';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-
-import AdBanner from '@/app/components/AdBanner';
 import {
- ArrowRight, BookOpen, Trophy,
- Calendar, Receipt, Ticket,
- Sparkles, Newspaper, ChevronRight, Award,
- PlayCircle, Star, ShieldCheck, Users, MessageCircle,
- FileText, Flame, Rocket, ShoppingCart, TrendingUp, CheckCircle, Clock
+  ArrowRight, Award, BadgeCheck, BookOpen, CalendarDays, FileText, GraduationCap, MonitorPlay,
+  Newspaper, PlayCircle, ShoppingBag, Ticket, Trophy, Video,
 } from 'lucide-react';
+
+import AdSlot from '@/app/components/ads/AdSlot';
 import { apiFetch } from '@/app/utils/api';
+import { safeStorage } from '@/app/utils/safeStorage';
+import {
+  ArticleCard, Cover, CourseCard, DateBlock, EventDateArt, EventPhaseBadge, EventRow, ProductCard,
+  type ArticleLike, type CourseLike, type EventLike, type ProductLike,
+} from '@/app/components/ui/cards';
+import { ButtonLink, Container, Eyebrow, SectionHeader, Skeleton } from '@/app/components/ui/primitives';
+import { avatarFallback, avatarUrl, eventPhase, fmtDate, fmtTime, parseDate, stripHtml } from '@/app/components/ui/format';
+
+type Leader = { id: number; name: string; avatar?: string | null; registrations_count?: number; e_products_count?: number; courses_count?: number };
+
+/** Ambil satu endpoint; kembalikan array data atau null bila gagal. */
+async function getList<T>(endpoint: string): Promise<T[] | null> {
+  try {
+    const res = await apiFetch(endpoint);
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json?.success ? (json.data || []) : null;
+  } catch {
+    return null;
+  }
+}
+
+const ts = (d?: string | null) => parseDate(d)?.getTime() ?? 0;
+
+/** Berlangsung → akan datang (terdekat dulu) → selesai (terbaru dulu). */
+function sortEvents(list: EventLike[]) {
+  const rank = (e: EventLike) => ({ live: 0, upcoming: 1, past: 2 }[eventPhase(e.start_time, e.end_time)]);
+  return [...list].sort((a, b) => {
+    const ra = rank(a), rb = rank(b);
+    if (ra !== rb) return ra - rb;
+    return ra === 1 ? ts(a.start_time) - ts(b.start_time) : ts(b.start_time) - ts(a.start_time);
+  });
+}
+
+const leaderScore = (l: Leader) => (l.registrations_count || 0) + (l.e_products_count || 0) + (l.courses_count || 0);
 
 export default function BerandaClient() {
- const [userName, setUserName] = useState("Pembelajar");
- const [events, setEvents] = useState<any[]>([]);
- const [articles, setArticles] = useState<any[]>([]);
- const [leaders, setLeaders] = useState<any[]>([]);
- const [eProducts, setEProducts] = useState<any[]>([]);
- const [loading, setLoading] = useState(true);
+  const [userName, setUserName] = useState<string | null>(null);
+  const [events, setEvents] = useState<EventLike[] | null>(null);
+  const [articles, setArticles] = useState<ArticleLike[] | null>(null);
+  const [courses, setCourses] = useState<CourseLike[] | null>(null);
+  const [products, setProducts] = useState<ProductLike[] | null>(null);
+  const [leaders, setLeaders] = useState<Leader[] | null>(null);
+  const [leaderScope, setLeaderScope] = useState<'month' | 'all'>('month');
 
- const STORAGE_URL = process.env.NEXT_PUBLIC_STORAGE_URL || 'http://127.0.0.1:8000/storage';
+  useEffect(() => {
+    try {
+      const token = safeStorage.getItem('token');
+      if (token && token !== 'null' && token.length > 10) {
+        const u = JSON.parse(safeStorage.getItem('user') || 'null');
+        // Nama user hanya ada di browser (setelah hydrate).
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setUserName(u?.name ? String(u.name).split(' ')[0] : 'Pembelajar');
+      }
+    } catch { /* abaikan */ }
 
- useEffect(() => {
- const storedName = safeStorage.getItem('user_name');
- if (storedName) {
- setUserName(storedName.split(' ')[0]);
- }
+    // Tiap bagian dimuat sendiri: begitu datanya tiba, langsung tampil.
+    getList<EventLike>('/events').then((d) => setEvents(sortEvents(d || [])));
+    getList<ArticleLike>('/articles').then((d) => setArticles([...(d || [])].sort((a, b) => ts(b.created_at) - ts(a.created_at))));
+    getList<CourseLike & { created_at?: string }>('/courses').then((d) => setCourses([...(d || [])].sort((a, b) => ts(b.created_at) - ts(a.created_at))));
+    getList<ProductLike>('/e-products').then((d) => setProducts(d || []));
+    Promise.all([getList<Leader>('/leaderboard?filter=month'), getList<Leader>('/leaderboard?filter=all')]).then(([month, all]) => {
+      if (month && month.length > 0) setLeaders(month.slice(0, 5));
+      else { setLeaders((all || []).slice(0, 5)); setLeaderScope('all'); }
+    });
+  }, []);
 
- const fetchDashboardData = async () => {
- try {
- const [resEvents, resArticles, resLeaders, resEProducts] = await Promise.all([
- apiFetch('/events?running=1').catch(() => null),
- apiFetch('/articles').catch(() => null),
- apiFetch('/leaderboard?filter=month').catch(() => null),
- apiFetch('/e-products').catch(() => null)
- ]);
+  const featured = events?.[0] ?? null;
+  const featuredPhase = featured ? eventPhase(featured.start_time, featured.end_time) : 'past';
+  const upcomingCount = useMemo(() => (events || []).filter((e) => eventPhase(e.start_time, e.end_time) !== 'past').length, [events]);
 
- const evJson = resEvents ? await resEvents.json() : { success: false };
- const arJson = resArticles ? await resArticles.json() : { success: false };
- const ldJson = resLeaders ? await resLeaders.json() : { success: false };
- const epJson = resEProducts ? await resEProducts.json() : { success: false };
+  // Rak e-produk: utamakan materi webinar & variasi kategori.
+  const shelf = useMemo(() => {
+    const list = products || [];
+    const byCat = new Map<string, ProductLike[]>();
+    list.forEach((p) => {
+      const k = p.category?.name || 'Lainnya';
+      byCat.set(k, [...(byCat.get(k) || []), p]);
+    });
+    const out: ProductLike[] = [];
+    const queues = [...byCat.values()];
+    while (out.length < 8 && queues.some((q) => q.length)) queues.forEach((q) => { const p = q.shift(); if (p && out.length < 8) out.push(p); });
+    return out;
+  }, [products]);
 
- if (evJson.success) setEvents(evJson.data?.slice(0, 3) || []);
- if (arJson.success) setArticles(arJson.data?.slice(0, 3) || []);
- if (ldJson.success) setLeaders(ldJson.data?.slice(0, 3) || []);
+  return (
+    <>
+      {/* ═══════════ HERO ═══════════ */}
+      <section className="relative overflow-hidden border-b border-line">
+        <Container className="grid grid-cols-1 gap-12 py-12 md:py-16 lg:grid-cols-12 lg:gap-16 lg:py-20">
+          <div className="flex flex-col justify-center lg:col-span-7">
+            <Eyebrow>{userName ? `Selamat datang kembali, ${userName}` : 'Webinar · Kursus · E-Produk · Artikel'}</Eyebrow>
+            <h1 className="mt-6 font-serif text-[2.6rem] font-semibold leading-[1.04] text-ink text-balance sm:text-6xl lg:text-[4.25rem]">
+              Belajar bersama para <em className="font-medium italic text-accent-ink">praktisi</em> &amp; akademisi.
+            </h1>
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-2 text-pretty">
+              Webinar untuk dosen dan peneliti, kursus terstruktur, materi siap pakai, serta tulisan karier — semua di satu ruang belajar.
+            </p>
+            <div className="mt-9 flex flex-wrap gap-3">
+              <ButtonLink href="/events" size="lg">Lihat agenda webinar <ArrowRight size={17} /></ButtonLink>
+              {userName ? (
+                <ButtonLink href="/my-events" variant="outline" size="lg">Ruang belajar saya</ButtonLink>
+              ) : (
+                <ButtonLink href="/register" variant="outline" size="lg">Daftar gratis</ButtonLink>
+              )}
+            </div>
 
- if (epJson.success) {
- const topProducts = [...(epJson.data || [])]
- .sort((a, b) => (parseFloat(b.reviews_avg_rating) || 0) - (parseFloat(a.reviews_avg_rating) || 0))
- .slice(0, 5);
- setEProducts(topProducts);
- }
+            {userName && (
+              <div className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-4">
+                {[
+                  { href: '/dashboard/ticket', label: 'Tiket saya', icon: Ticket },
+                  { href: '/my-courses', label: 'Kursus saya', icon: GraduationCap },
+                  { href: '/my-e-products', label: 'Koleksi', icon: FileText },
+                  { href: '/certificates', label: 'Sertifikat', icon: Award },
+                ].map((q) => (
+                  <Link key={q.href} href={q.href} className="group flex items-center gap-2.5 bg-surface px-4 py-3.5 text-[13.5px] font-medium text-ink-2 hover:text-ink">
+                    <q.icon size={17} className="text-accent" /> {q.label}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
 
- } catch (error) {
- console.error("Gagal memuat data beranda", error);
- } finally {
- setLoading(false);
- }
- };
+          {/* Sorotan event */}
+          <div className="lg:col-span-5">
+            {events === null ? (
+              <Skeleton className="h-[460px] w-full rounded-2xl" />
+            ) : featured ? (
+              <Link href={`/events/${featured.slug}`} className="group block overflow-hidden rounded-2xl bg-navy text-on-navy shadow-[0_30px_60px_-30px_rgba(15,27,61,0.6)]">
+                <Cover
+                  src={featured.image}
+                  title={featured.title}
+                  ratio="aspect-[16/9]"
+                  priority
+                  imgClassName="transition-transform duration-700 group-hover:scale-[1.03]"
+                  fallback={<EventDateArt date={featured.start_time} venue={featured.venue} />}
+                >
+                  <EventPhaseBadge start={featured.start_time} end={featured.end_time} className="absolute left-4 top-4" />
+                </Cover>
+                <div className="bg-dots p-6 md:p-7">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-300">
+                    {featuredPhase === 'past' ? 'Sesi terakhir' : featuredPhase === 'live' ? 'Sedang berlangsung' : 'Sorotan minggu ini'}
+                  </p>
+                  <div className="mt-3 flex gap-4">
+                    <DateBlock date={featured.start_time} tone="light" />
+                    <div className="min-w-0">
+                      <h2 className="font-serif text-xl font-semibold leading-snug text-white line-clamp-3 md:text-[1.4rem]">{featured.title}</h2>
+                      <p className="mt-2 text-[13px] text-white/65">{fmtDate(featured.start_time, { weekday: 'long', day: 'numeric', month: 'long' })} · {fmtTime(featured.start_time)} WIB · {featured.venue || 'Online'}</p>
+                    </div>
+                  </div>
+                  <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-5">
+                    <span className="text-sm text-white/80">{Number(featured.basic_price || 0) ? `Mulai ${Number(featured.basic_price).toLocaleString('id-ID')}` : 'Gratis untuk umum'}{Number(featured.premium_price || 0) ? ' · ada kelas Premium' : ''}</span>
+                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-300">
+                      {featuredPhase === 'past' ? 'Lihat detail' : 'Daftar'} <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" />
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            ) : (
+              <div className="flex h-full min-h-[320px] flex-col justify-end rounded-2xl bg-navy bg-dots p-8 text-on-navy">
+                <MonitorPlay size={28} className="text-amber-300" />
+                <p className="mt-4 font-serif text-2xl font-semibold">Agenda webinar berikutnya segera hadir.</p>
+                <p className="mt-2 text-sm text-white/70">Pantau halaman event atau ikuti kanal WhatsApp Amania.</p>
+              </div>
+            )}
+          </div>
+        </Container>
+      </section>
 
- fetchDashboardData();
- }, []);
+      {/* ═══════════ ANGKA KATALOG ═══════════ */}
+      <section className="border-b border-line bg-surface">
+        <Container className="grid grid-cols-2 divide-line md:grid-cols-4 md:divide-x">
+          {[
+            { href: '/events', icon: Video, value: events?.length, label: 'Webinar & event', note: upcomingCount ? `${upcomingCount} akan datang` : 'Arsip & rekaman' },
+            { href: '/courses', icon: PlayCircle, value: courses?.length, label: 'Kursus online', note: 'Belajar mandiri' },
+            { href: '/e-products', icon: ShoppingBag, value: products?.length, label: 'E-produk', note: 'Materi & tools AI' },
+            { href: '/articles', icon: Newspaper, value: articles?.length, label: 'Artikel', note: 'Wawasan karier' },
+          ].map((s) => (
+            <Link key={s.href} href={s.href} className="group flex items-start gap-4 px-2 py-7 md:px-8">
+              <s.icon size={20} className="mt-1 shrink-0 text-accent" />
+              <div className="min-w-0">
+                <p className="font-serif text-3xl font-semibold leading-none text-ink tabular-nums">{s.value ?? '–'}</p>
+                <p className="mt-2 text-sm font-medium text-ink"><span className="link-underline">{s.label}</span></p>
+                <p className="text-[12.5px] text-ink-3">{s.note}</p>
+              </div>
+            </Link>
+          ))}
+        </Container>
+      </section>
 
- const getAvatarUrl = (name: string) => {
- return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=f8fafc&color=4f46e5&bold=true`;
- };
+      <Container><AdSlot slot="beranda_atas" className="mt-12 md:mt-16" /></Container>
 
- const formatRupiah = (price: number) =>
- price === 0 ? 'Gratis'
- : new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(price);
+      {/* ═══════════ AGENDA WEBINAR ═══════════ */}
+      <section className="py-16 md:py-24">
+        <Container className="grid grid-cols-1 gap-12 lg:grid-cols-12">
+          <div className="lg:col-span-8">
+            <SectionHeader eyebrow="Agenda" title="Webinar & event" lead="Sesi live bersama narasumber dari kampus, asosiasi, dan industri." href="/events" linkLabel="Semua event" />
+            {events === null ? (
+              <div className="space-y-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-20 w-full" />)}</div>
+            ) : events.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-line-strong p-8 text-center text-ink-2">Belum ada event yang dipublikasikan.</p>
+            ) : (
+              <div className="divide-y divide-line border-y border-line">
+                {events.slice(0, 5).map((e) => <EventRow key={e.slug} event={e} />)}
+              </div>
+            )}
+            <Link href="/calendar" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-ink">
+              <CalendarDays size={16} className="text-accent" /> <span className="link-underline">Buka kalender event</span>
+            </Link>
+          </div>
 
- return (
- <div className="min-h-screen font-sans pb-16 selection:bg-indigo-100 selection:text-indigo-900 dark:selection:bg-indigo-900 dark:selection:text-indigo-100 w-full overflow-clip min-w-0">
+          <aside className="lg:col-span-4">
+            <div className="rounded-2xl border border-line bg-surface p-7 lg:sticky lg:top-[calc(var(--header-h)+1.5rem)]">
+              <Eyebrow tone="muted">Cara ikut webinar</Eyebrow>
+              <h3 className="mt-4 font-serif text-2xl font-semibold leading-snug text-ink">Gratis untuk semua, Premium untuk yang butuh lebih.</h3>
+              <ul className="mt-6 space-y-5 text-[14.5px] leading-relaxed text-ink-2">
+                <li className="flex gap-3">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sunken text-xs font-semibold text-ink">1</span>
+                  <span><strong className="font-semibold text-ink">Daftar gratis</strong> — dapat tautan Zoom dan e-tiket langsung di akun Anda.</span>
+                </li>
+                <li className="flex gap-3">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent-ink">2</span>
+                  <span><strong className="font-semibold text-ink">Pilih Premium</strong> bila perlu <em>e-sertifikat</em> dan rekaman sesi untuk diputar ulang.</span>
+                </li>
+                <li className="flex gap-3">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sunken text-xs font-semibold text-ink">3</span>
+                  <span><strong className="font-semibold text-ink">Unduh sertifikat</strong> dari menu Sertifikat setelah sesi selesai.</span>
+                </li>
+              </ul>
+              <div className="mt-7 flex items-center gap-2 rounded-xl bg-sunken px-4 py-3 text-[13px] text-ink-2">
+                <BadgeCheck size={17} className="shrink-0 text-emerald-600 dark:text-emerald-400" /> Pembayaran via QRIS & transfer bank.
+              </div>
+            </div>
+          </aside>
+        </Container>
+      </section>
 
- {/* DECORATIVE BACKGROUND BLOBS (Removed to optimize scroll performance on Firefox) */}
+      <Container><AdSlot slot="beranda_tengah" className="mb-16 md:mb-24" /></Container>
 
- {/* 1. HERO SECTION */}
- <section className="px-4 sm:px-6 lg:px-8 pt-8 pb-10 max-w-7xl mx-auto w-full relative z-10">
- <div className="relative w-full bg-slate-950 border border-slate-900 rounded-[2.5rem] overflow-clip transform-gpu translate-z-0">
- <div className="absolute inset-0">
- <img loading="lazy" src="/images/beranda_hero_bg.png"
- alt="Learning Collaboration"
- className="w-full h-full object-cover"
- />
- </div>
- {/* Hardware-accelerated overlays */}
- <div className="absolute inset-0 bg-slate-950/40 pointer-events-none"/>
- <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 to-transparent pointer-events-none"/>
+      {/* ═══════════ KURSUS ═══════════ */}
+      <section className="border-y border-line bg-surface py-16 md:py-24">
+        <Container>
+          <SectionHeader eyebrow="Kursus online" title="Belajar mandiri, sesuai ritme Anda" lead="Materi video terstruktur dengan kuis dan sertifikat penyelesaian." href="/courses" linkLabel="Semua kursus" />
+          {courses === null ? (
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-[380px] rounded-2xl" />)}</div>
+          ) : courses.length === 0 ? (
+            <p className="text-ink-2">Kursus baru sedang disiapkan.</p>
+          ) : (
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {courses.slice(0, 3).map((c) => <CourseCard key={c.slug} course={c} className="bg-paper" />)}
+            </div>
+          )}
+        </Container>
+      </section>
 
- <div className="relative z-10 px-6 py-16 md:py-24 md:px-16 lg:px-20 max-w-4xl w-full">
- <div className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900/80 border border-white/10 rounded-full text-amber-300 text-xs font-black tracking-wider uppercase mb-6 shrink-0">
- <Sparkles size={14} className="text-amber-400"/>
- <span>Pusat Pembelajaran Interaktif Amania</span>
- </div>
+      {/* ═══════════ ARTIKEL + PERINGKAT ═══════════ */}
+      <section className="py-16 md:py-24">
+        <Container className="grid grid-cols-1 gap-14 lg:grid-cols-12">
+          <div className="lg:col-span-8">
+            <SectionHeader eyebrow="Bacaan pilihan" title="Artikel & wawasan" href="/articles" linkLabel="Semua artikel" />
+            {articles === null ? (
+              <Skeleton className="aspect-[16/9] w-full rounded-xl" />
+            ) : articles.length === 0 ? (
+              <p className="text-ink-2">Belum ada artikel.</p>
+            ) : (
+              <div className="grid grid-cols-1 gap-10 md:grid-cols-5">
+                <ArticleCard article={articles[0]} variant="feature" className="md:col-span-3" />
+                <div className="divide-y divide-line md:col-span-2 [&>*]:py-5 [&>*:first-child]:pt-0">
+                  {articles.slice(1, 5).map((a) => <ArticleCard key={a.slug} article={a} variant="compact" />)}
+                  {articles.length === 1 && (
+                    <div className="text-[14.5px] leading-relaxed text-ink-2">
+                      <p className="font-serif text-lg font-semibold text-ink">Tulisan baru setiap pekan.</p>
+                      <p className="mt-1">{stripHtml(articles[0].content, 160)}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
 
- <h1 className="text-4xl md:text-5xl lg:text-7xl font-black text-white tracking-tight leading-[1.08] mb-6">
- Halo, <span className="text-amber-400">{userName}! 👋</span><br />
- Siap Kuasai Hal Baru?
- </h1>
+          <aside className="lg:col-span-4">
+            <div className="rounded-2xl border border-line bg-surface">
+              <div className="flex items-center justify-between border-b border-line px-6 py-5">
+                <div>
+                  <p className="flex items-center gap-2 font-serif text-xl font-semibold text-ink"><Trophy size={18} className="text-accent" /> Papan peringkat</p>
+                  <p className="mt-0.5 text-[12.5px] text-ink-3">{leaderScope === 'month' ? 'Paling aktif bulan ini' : 'Paling aktif sepanjang waktu'}</p>
+                </div>
+              </div>
+              <ol className="divide-y divide-line">
+                {leaders === null
+                  ? Array.from({ length: 4 }).map((_, i) => <li key={i} className="px-6 py-4"><Skeleton className="h-8 w-full" /></li>)
+                  : leaders.length === 0
+                    ? <li className="px-6 py-8 text-center text-sm text-ink-3">Jadilah yang pertama di papan peringkat.</li>
+                    : leaders.map((l, i) => (
+                      <li key={l.id} className="flex items-center gap-4 px-6 py-3.5">
+                        <span className={`w-5 text-center font-serif text-lg font-semibold tabular-nums ${i === 0 ? 'text-accent' : 'text-ink-3'}`}>{i + 1}</span>
+                        <img src={avatarUrl(l)} onError={avatarFallback(l.name)} alt="" className="h-9 w-9 rounded-full object-cover ring-1 ring-line" loading="lazy" />
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{l.name}</span>
+                        <span className="text-[12.5px] tabular-nums text-ink-3">{leaderScore(l)} aktivitas</span>
+                      </li>
+                    ))}
+              </ol>
+              <Link href="/leaderboard" className="flex items-center justify-center gap-1.5 border-t border-line py-3.5 text-[13px] font-semibold text-ink hover:bg-sunken">
+                Lihat peringkat lengkap <ArrowRight size={15} />
+              </Link>
+            </div>
+          </aside>
+        </Container>
+      </section>
 
- <p className="text-base md:text-xl text-slate-300 font-medium leading-relaxed mb-10 max-w-2xl">
- Akselerasikan karir digital Anda melalui kurikulum berbasis kebutuhan industri. Ikuti kelas terupdate, dapatkan sertifikat resmi, dan terhubung langsung dengan para mentor ahli.
- </p>
+      {/* ═══════════ E-PRODUK ═══════════ */}
+      <section className="border-t border-line py-16 md:py-24">
+        <Container>
+          <SectionHeader eyebrow="Toko digital" title="Materi webinar & tools AI siap pakai" lead="Slide narasumber, template, dan aplikasi AI untuk mempercepat pekerjaan Anda." href="/e-products" linkLabel="Semua e-produk" />
+          {products === null ? (
+            <div className="grid grid-cols-2 gap-6 md:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="aspect-square rounded-xl" />)}</div>
+          ) : shelf.length === 0 ? (
+            <p className="text-ink-2">Belum ada e-produk.</p>
+          ) : (
+            <div className="grid grid-cols-2 gap-x-5 gap-y-10 md:grid-cols-4">
+              {shelf.map((p) => <ProductCard key={p.slug} product={p} />)}
+            </div>
+          )}
+        </Container>
+      </section>
 
- {/* Quick Stats in Hero */}
- <div className="grid grid-cols-3 gap-4 max-w-lg mb-10 border-t border-slate-200/30 dark:border-slate-700/20 pt-8">
- <div>
- <p className="text-2xl md:text-3xl font-black text-white">5K+</p>
- <p className="text-xs md:text-sm text-slate-400 font-bold">Member Aktif</p>
- </div>
- <div>
- <p className="text-2xl md:text-3xl font-black text-amber-400">4.9★</p>
- <p className="text-xs md:text-sm text-slate-400 font-bold">Ulasan Kelas</p>
- </div>
- <div>
- <p className="text-2xl md:text-3xl font-black text-indigo-400">100%</p>
- <p className="text-xs md:text-sm text-slate-400 font-bold">Portofolio Terverifikasi</p>
- </div>
- </div>
-
- <div className="flex flex-col sm:flex-row items-center gap-4 w-full">
- <Link href="/my-events" className="w-full sm:w-auto px-8 py-4 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-2xl font-black flex items-center justify-center gap-2 hover:scale-105 active:scale-95 shrink-0 transition-transform">
- <PlayCircle size={20} className="shrink-0"/>
- <span>Lanjutkan Belajar</span>
- </Link>
- <Link href="/events" className="w-full sm:w-auto px-8 py-4 bg-slate-800/80 border border-white/20 hover:bg-slate-700/80 text-white rounded-2xl font-bold flex items-center justify-center gap-2 hover:scale-105 shrink-0 transition-transform">
- <span>Eksplorasi Katalog</span>
- <ArrowRight size={18} />
- </Link>
- </div>
- </div>
- </div>
- </section>
-
- {/* 1.5 PROMO BANNERS */}
- <AdBanner placement="beranda" className="pt-4 pb-8" />
-
-
-
- {/* 2. AKTIVITAS & AKSES CEPAT */}
- <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8 w-full relative z-10">
- <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 w-full">
-
- <Link href="/dashboard/ticket" className="group bg-gradient-to-br from-indigo-700 to-violet-900 rounded-[2.5rem] p-8 relative overflow-clip shadow-lg dark:shadow-black/25 shadow-indigo-900/10 hover:shadow-indigo-500/20 hover:-translate-y-1.5 transition-transform duration-300 w-full border border-indigo-600/30">
- <div className="absolute top-0 right-0 w-36 h-36 bg-white/10 dark:bg-white/5 rounded-full transition-transform duration-500 group-hover:scale-150"></div>
- <div className="relative z-10 flex items-center justify-between text-white mb-8 w-full">
- <div className="w-14 h-14 bg-white dark:bg-slate-800/80 rounded-2xl flex items-center justify-center border border-slate-200/30 dark:border-slate-700/20 shadow-inner shrink-0">
- <Ticket size={28} className="text-amber-500 dark:text-amber-300"/>
- </div>
- <div className="w-8 h-8 rounded-full bg-white/20 dark:bg-white/10 flex items-center justify-center border border-white/30 dark:border-white/10">
- <ArrowRight size={18} className="text-white opacity-80 group-hover:opacity-100 group-hover:translate-x-1.5 transition-transform shrink-0"/>
- </div>
- </div>
- <div className="relative z-10 w-full">
- <h3 className="text-2xl font-black text-white tracking-tight">E-Ticket Kelas</h3>
- <p className="text-sm text-indigo-100 mt-2 font-medium leading-relaxed">Akses QR Code Anda dan masuk ke ruang webinar dengan instan.</p>
- </div>
- </Link>
-
- <Link href="/transactions" className="group bg-gradient-to-br from-emerald-600 to-teal-800 rounded-[2.5rem] p-8 relative overflow-clip shadow-lg dark:shadow-black/25 shadow-emerald-900/10 hover:shadow-emerald-500/20 hover:-translate-y-1.5 transition-transform duration-300 w-full border border-emerald-500/30">
- <div className="absolute bottom-0 right-0 w-36 h-36 bg-white/10 dark:bg-white/5 rounded-full transition-transform duration-500 group-hover:scale-150"></div>
- <div className="relative z-10 flex items-center justify-between text-white mb-8 w-full">
- <div className="w-14 h-14 bg-white dark:bg-slate-800/80 rounded-2xl flex items-center justify-center border border-slate-200/30 dark:border-slate-700/20 shadow-inner shrink-0">
- <Receipt size={28} className="text-emerald-500 dark:text-emerald-300"/>
- </div>
- <div className="w-8 h-8 rounded-full bg-white/20 dark:bg-white/10 flex items-center justify-center border border-white/30 dark:border-white/10">
- <ArrowRight size={18} className="text-white opacity-80 group-hover:opacity-100 group-hover:translate-x-1.5 transition-transform shrink-0"/>
- </div>
- </div>
- <div className="relative z-10 w-full">
- <h3 className="text-2xl font-black text-white tracking-tight">Transaksi & Tagihan</h3>
- <p className="text-sm text-emerald-100 mt-2 font-medium leading-relaxed">Cek invoice, riwayat transaksi, dan status pesanan e-produk Anda.</p>
- </div>
- </Link>
-
- <div className="bg-white dark:bg-[#111827] rounded-[2.5rem] p-6 border border-slate-200 dark:border-slate-700/50 shadow-lg dark:shadow-black/20 shadow-slate-100/50 dark:shadow-none flex flex-col justify-between w-full">
- <div className="flex items-center justify-between mb-5 w-full">
- <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
- <Trophy size={20} className="text-amber-500 shrink-0"/>
- <span>Leaderboard Bulan Ini</span>
- </h3>
- <Link href="/leaderboard" className="text-xs font-black text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:text-indigo-400/80 shrink-0 bg-indigo-50 dark:bg-indigo-500/10 px-3 py-1.5 rounded-xl border border-indigo-100 dark:border-indigo-500/20">
- Lihat Semua
- </Link>
- </div>
-
- <div className="space-y-3.5 w-full">
- {leaders.length > 0 ? leaders.map((leader, idx) => (
- <div key={idx} className="flex items-center justify-between p-3 bg-slate-50 dark:bg-[#111827] hover:bg-indigo-50 dark:hover:bg-indigo-950/50 rounded-2xl border border-transparent hover:border-indigo-100 dark:hover:border-indigo-800 transition-all w-full">
- <div className="flex items-center gap-3 w-full min-w-0">
- <span className={`text-sm font-black shrink-0 w-6 text-center ${idx === 0 ? 'text-amber-500' : idx === 1 ? 'text-slate-400' : 'text-orange-500'}`}>
- {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}
- </span>
- <img loading="lazy" src={getAvatarUrl(leader.name)} alt="Avatar" className="w-9 h-9 rounded-full border border-slate-200 dark:border-slate-700 dark:border-slate-600 shrink-0"/>
- <div className="flex flex-col min-w-0 flex-1">
- <p className="text-xs font-black text-slate-800 dark:text-slate-200 truncate leading-snug">{leader.name}</p>
- <p className="text-[10px] text-slate-400 dark:text-slate-400 font-semibold">{leader.points || (150 - idx * 15)} Poin</p>
- </div>
- </div>
- {idx === 0 && <Award size={18} className="text-amber-500 shrink-0 ml-2"/>}
- </div>
- )) : (
- <div className="text-center py-6 text-xs font-semibold text-slate-400 dark:text-slate-400 w-full flex flex-col items-center gap-2">
- <Trophy className="text-slate-300 dark:text-slate-500" size={24} />
- Belum ada peringkat bulan ini.
- </div>
- )}
- </div>
- </div>
-
- </div>
- </section>
-
- {/* 3. KEUNGGULAN AMANIA */}
- <section className="bg-white dark:bg-slate-800 dark:bg-slate-900/80 border-y border-slate-200 dark:border-slate-700/80 dark:border-slate-800 py-16 md:py-20 mt-10 w-full relative">
- <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
- <div className="text-center max-w-2xl mx-auto mb-14 w-full">
- <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-indigo-50 dark:bg-indigo-500/10 rounded-full text-indigo-600 dark:text-indigo-400 text-xs font-extrabold uppercase tracking-wider mb-4 border border-indigo-100 dark:border-indigo-500/20">
- <Sparkles size={12} className="text-indigo-500 dark:text-indigo-400"/>
- <span>Ekosistem Terbaik</span>
- </div>
- <h2 className="text-3xl md:text-4xl font-black text-slate-950 dark:text-white dark:text-white mb-4 tracking-tight">
- Kenapa Belajar di Amania?
- </h2>
- <p className="text-slate-500 dark:text-slate-400 font-medium text-sm md:text-base leading-relaxed">Kami merancang platform belajar IT modern dengan kurikulum adaptif guna memastikan akselerasi karir Anda.</p>
- </div>
-
- <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 w-full">
- {[
- { icon: Star, color:"text-amber-500", bg:"bg-amber-50 dark:bg-amber-500/10/80 dark:bg-amber-500/10 border-amber-100 dark:border-amber-500/20", title:"Mentor Praktisi", desc:"Belajar langsung dari pakar industri terkemuka dengan sesi interaktif."},
- { icon: ShieldCheck, color:"text-emerald-500", bg:"bg-emerald-50 dark:bg-emerald-500/10/80 dark:bg-emerald-500/10 border-emerald-100 dark:border-emerald-500/20", title:"Sertifikat Sah", desc:"Dapatkan e-certificate resmi untuk melengkapi kredibilitas portofolio Anda."},
- { icon: PlayCircle, color:"text-blue-500", bg:"bg-blue-50 dark:bg-blue-500/10/80 dark:bg-blue-500/10 border-blue-100 dark:border-blue-800", title:"Akses Rekaman", desc:"Nikmati akses lifetime pemutaran ulang video materi kelas kapan pun."},
- { icon: Users, color:"text-purple-500", bg:"bg-purple-50 dark:bg-purple-950/50/80 dark:bg-purple-950/50 border-purple-100 dark:border-purple-800", title:"Jejaring Luas", desc:"Bergabung ke forum diskusi alumni eksklusif bersama para pegiat IT."},
- ].map((item, idx) => (
- <div key={idx} className="bg-slate-50 dark:bg-[#111827] border border-slate-100 dark:border-slate-700/50/60 dark:border-slate-700 rounded-[2.2rem] p-8 text-center hover:bg-white dark:hover:bg-slate-700 dark:bg-slate-800 dark:hover:bg-slate-800 hover:shadow-2xl dark:shadow-black/25 hover:shadow-indigo-500/5 dark:hover:shadow-none hover:-translate-y-1.5 transition-transform duration-300 w-full group">
- <div className={`w-16 h-16 ${item.bg} ${item.color} rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-sm dark:shadow-black/10 border shrink-0 group-hover:scale-110 transition-transform duration-300`}>
- <item.icon size={28} className="shrink-0"/>
- </div>
- <h3 className="text-lg font-black text-slate-900 dark:text-white mb-2.5">{item.title}</h3>
- <p className="text-sm font-medium text-slate-500 dark:text-slate-400 leading-relaxed">{item.desc}</p>
- </div>
- ))}
- </div>
- </div>
- </section>
-
- {/* 4. PROGRAM UNGGULAN (EVENTS) */}
- <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-20 w-full relative z-10 min-w-0">
- <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 w-full">
- <div className="min-w-0 w-full">
- <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-rose-50 dark:bg-rose-500/10 rounded-full text-rose-600 dark:text-rose-400 text-xs font-extrabold uppercase tracking-wider mb-4 border border-rose-100 dark:border-rose-500/20">
- <Flame size={12} className="text-rose-500 dark:text-rose-400"/>
- <span>Program Sedang Berjalan</span>
- </div>
- <h2 className="text-3xl md:text-4xl font-black text-slate-950 dark:text-white dark:text-white mb-2.5 tracking-tight flex items-center gap-3">
- <Rocket className="text-rose-500 shrink-0" size={32} />
- Event & Webinar Aktif
- </h2>
- <p className="text-slate-500 dark:text-slate-400 font-medium text-sm md:text-base leading-relaxed break-words w-full">Daftar kelas dan webinar yang sedang berlangsung atau segera dimulai. Jangan lewatkan!</p>
- </div>
- <Link href="/events" className="inline-flex items-center justify-center gap-1.5 text-indigo-600 dark:text-indigo-400 font-bold hover:text-indigo-800 dark:hover:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/10 hover:bg-indigo-100 dark:hover:bg-indigo-900 px-6 py-3.5 rounded-2xl border border-indigo-100 dark:border-indigo-500/20 shrink-0 min-w-0 text-sm">
- <span className="truncate">Katalog Event Lengkap</span>
- <ChevronRight size={18} className="shrink-0"/>
- </Link>
- </div>
-
- {loading ? (
- <div className="grid grid-cols-1 md:grid-cols-3 gap-8 w-full min-w-0">
- {[1, 2, 3].map(i => (
- <div key={i} className="h-96 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-700/50 rounded-[2.5rem] p-3 w-full">
- <div className="w-full h-48 bg-slate-100 dark:bg-slate-700/50 dark:bg-slate-700 rounded-3xl mb-4"></div>
- <div className="h-4 bg-slate-100 dark:bg-slate-700/50 dark:bg-slate-700 rounded mx-4 mb-2"></div>
- <div className="h-4 bg-slate-100 dark:bg-slate-700/50 dark:bg-slate-700 rounded mx-4 w-1/2"></div>
- </div>
- ))}
- </div>
- ) : events.length > 0 ? (
- <div className="grid grid-cols-1 md:grid-cols-3 gap-8 w-full min-w-0">
- {events.map((event) => {
- const now = new Date();
- const startTime = new Date(event.start_time);
- const isStarted = now >= startTime;
-
- // Visual discount helper
- const isFree = event.basic_price === 0;
- const hasPrice = event.basic_price > 0;
-
- return (
- <Link
- href={`/events/${event.slug}`}
- key={event.id}
- className="group bg-white dark:bg-[#111827] rounded-[2.5rem] border border-slate-200 dark:border-slate-700/50 hover:shadow-2xl dark:shadow-black/25 hover:shadow-indigo-500/10 dark:hover:shadow-none hover:-translate-y-2 transition-transform duration-300 flex flex-col p-3 min-w-0 w-full shadow-md dark:shadow-black/15 shadow-slate-100/50 dark:shadow-none"
- >
-
- <div className="relative w-full bg-slate-100 dark:bg-slate-700/50 dark:bg-slate-700 rounded-[1.8rem] shrink-0 block" style={{ aspectRatio: '16 / 10' }}>
- {event.image ? (
- <img loading="lazy" src={`${STORAGE_URL}/${event.image}`} alt={event.title} className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 rounded-[1.8rem]"/>
- ) : (
- <div className="absolute inset-0 w-full h-full flex items-center justify-center bg-slate-50 dark:bg-slate-800/60 rounded-[1.8rem]"><BookOpen size={40} className="text-slate-300"/></div>
- )}
-
- {/* Status Badge */}
- <div className="absolute top-4 left-4 z-10 flex flex-col gap-2">
- <span className="bg-slate-950/90 text-white px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-widest shadow-sm dark:shadow-black/10 max-w-[120px] text-center border border-slate-200/30 dark:border-slate-700/20">
- {event.tier || 'Masterclass'}
- </span>
- </div>
-
- <div className="absolute bottom-4 left-4 z-10">
- {isStarted ? (
- <span className="bg-emerald-50 dark:bg-emerald-500 text-white px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg dark:shadow-black/20 shadow-emerald-500/20 flex items-center gap-1.5 border border-emerald-400/20">
- <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"/>
- <span>Sedang Berjalan</span>
- </span>
- ) : (
- <span className="bg-indigo-600 text-white px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg dark:shadow-black/20 shadow-indigo-500/20 flex items-center gap-1.5 border border-indigo-500/20">
- <Clock size={12} />
- <span>Segera Hadir</span>
- </span>
- )}
- </div>
- </div>
-
- <div className="p-5 flex flex-col flex-1 min-w-0 w-full">
- <div className="flex items-center justify-between mb-3 text-slate-400 dark:text-slate-400 font-semibold text-[11px] uppercase tracking-wider">
- <span>Amania Academy</span>
- {event.venue && <span className="truncate max-w-[60%]">📍 {event.venue}</span>}
- </div>
-
- <h3 className="text-xl font-extrabold text-slate-950 dark:text-white dark:text-white leading-snug mb-5 line-clamp-2 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 break-words w-full">{event.title}</h3>
-
- <div className="mt-auto space-y-4 min-w-0 w-full border-t border-slate-100 dark:border-slate-700/50 dark:border-slate-700 pt-4">
- {/* Date Row */}
- <div className="flex items-center gap-3 text-sm text-slate-600 dark:text-slate-400 dark:text-slate-300 font-bold bg-slate-50 dark:bg-[#111827] px-4 py-3 rounded-xl border border-slate-100 dark:border-slate-700/50/60 dark:border-slate-700 min-w-0 w-full">
- <Calendar size={18} className="text-indigo-500 shrink-0"/>
- <span className="truncate">{new Date(event.start_time).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
- </div>
-
- {/* Pricing Row */}
- <div className="flex items-center justify-between gap-2 px-1">
- <div className="flex flex-col">
- {hasPrice && (
- <span className="text-xs text-slate-400 dark:text-slate-400 line-through font-bold">
- {formatRupiah(event.basic_price * 5)}
- </span>
- )}
- <span className={`text-lg font-black tracking-tight ${isFree ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-950 dark:text-white dark:text-white'}`}>
- {formatRupiah(event.basic_price)}
- </span>
- </div>
- {hasPrice && (
- <span className="bg-red-50 text-red-500 border border-red-100 text-[10px] font-black px-2 py-1 rounded-lg">
- 80% OFF
- </span>
- )}
- </div>
- </div>
-
- </div>
- </Link>
- );
- })}
- </div>
- ) : (
- <div className="bg-white dark:bg-[#111827] p-16 rounded-[3rem] border border-slate-200 dark:border-slate-700/50 flex flex-col items-center justify-center text-center shadow-lg dark:shadow-black/20 shadow-slate-100/30 dark:shadow-none w-full">
- <div className="w-24 h-24 bg-rose-50 dark:bg-rose-500/10 text-rose-300 dark:text-rose-500 rounded-[2rem] flex items-center justify-center mb-6 shadow-sm dark:shadow-black/10 border border-rose-100 dark:border-rose-800/30 dark:border-rose-800">
- <Calendar size={44} />
- </div>
- <h3 className="text-2xl font-black text-slate-900 dark:text-white mb-2.5">Belum Ada Event Aktif</h3>
- <p className="text-slate-500 dark:text-slate-400 font-medium max-w-md">Saat ini belum ada kelas atau webinar yang sedang aktif. Kami sedang menyusun agenda baru, silakan kunjungi katalog berkala.</p>
- </div>
- )}
- </section>
-
- {/* 🔥 5. E-PRODUK TERLARIS 🔥 */}
- <section className="bg-slate-50 dark:bg-slate-800/60 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-700/80 dark:border-slate-800 py-16 md:py-20 w-full min-w-0 relative">
- <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full min-w-0">
- <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 text-center md:text-left w-full min-w-0">
- <div className="min-w-0 w-full">
- <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-indigo-50 dark:bg-indigo-500/10 rounded-full text-indigo-600 dark:text-indigo-400 text-xs font-extrabold uppercase tracking-wider mb-4 border border-indigo-100 dark:border-indigo-500/20">
- <TrendingUp size={12} className="text-indigo-500 dark:text-indigo-400"/>
- <span>Terpopuler Pekan Ini</span>
- </div>
- <h2 className="text-3xl md:text-4xl font-black text-slate-950 dark:text-white dark:text-white mb-2.5 tracking-tight flex items-center gap-3">
- <ShoppingCart className="text-indigo-500 shrink-0" size={32} />
- E-Produk Terpopuler
- </h2>
- <p className="text-slate-500 dark:text-slate-400 font-medium text-sm md:text-base leading-relaxed break-words w-full">Koleksi e-book, source-code template, dan aset premium terlaris hasil rancangan kreator andalan.</p>
- </div>
- <Link href="/e-products" className="inline-flex items-center justify-center gap-1.5 text-indigo-600 dark:text-indigo-400 font-bold hover:text-indigo-800 dark:hover:text-indigo-300 bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-slate-700/50 dark:bg-slate-800/60 dark:hover:bg-slate-700 px-6 py-3.5 rounded-2xl border border-slate-200 dark:border-slate-700/50 shadow-xl dark:shadow-black/20 shadow-slate-100/50 dark:shadow-none shrink-0 min-w-0 text-sm">
- <span className="truncate">Lihat Semua E-Produk</span>
- <ChevronRight size={18} className="shrink-0"/>
- </Link>
- </div>
-
- {loading ? (
- <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6 w-full min-w-0 pt-2 pb-6">
- {[1, 2, 3, 4, 5].map(i => (
- <div key={i} className="relative w-full bg-slate-200 rounded-2xl block" style={{ aspectRatio: '2 / 3' }}></div>
- ))}
- </div>
- ) : eProducts.length > 0 ? (
- <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6 w-full min-w-0">
- {eProducts.map(product => {
- const isFree = product.price === 0;
- const avgRating = parseFloat(product.reviews_avg_rating) || 0;
- const isHot = avgRating >= 4.5 && (product.reviews_count || 0) >= 1;
-
- return (
- <Link key={product.id} href={`/e-products/${product.slug}`} className="group flex flex-col h-full w-full min-w-0">
-
- <div
- className="relative w-full bg-slate-100 dark:bg-slate-700/50 dark:bg-slate-700 rounded-2xl md:rounded-[2rem] shadow-md dark:shadow-black/15 dark:shadow-none border border-slate-200 dark:border-slate-700/50 group-hover:shadow-2xl dark:shadow-black/25 group-hover:shadow-indigo-500/10 dark:group-hover:shadow-none group-hover:-translate-y-2 transition-transform duration-300 mb-3.5 md:mb-4 block"
- style={{ aspectRatio: '2 / 3' }}
- >
- {product.cover_image ? (
- <img loading="lazy" src={`${STORAGE_URL}/${product.cover_image}`} alt={product.title} className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 rounded-2xl md:rounded-[2rem]"/>
- ) : (
- <div className="absolute inset-0 w-full h-full flex items-center justify-center text-slate-300 bg-slate-50 dark:bg-slate-800/60 rounded-2xl md:rounded-[2rem]">
- <FileText size={48} strokeWidth={1} />
- </div>
- )}
-
- <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent pointer-events-none z-0 rounded-2xl md:rounded-[2rem]"></div>
-
- <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
- {isFree ? (
- <span className="bg-emerald-50 dark:bg-emerald-500 text-white px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-md dark:shadow-black/15">
- Gratis
- </span>
- ) : (
- <span className="bg-red-500 text-white px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-md dark:shadow-black/15">
- 80% OFF
- </span>
- )}
- {isHot && !isFree && (
- <span className="bg-amber-50 dark:bg-amber-500 text-slate-900 dark:text-slate-100 px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-md dark:shadow-black/15 flex items-center gap-1">
- <Flame size={10} className="fill-slate-900"/> Hot
- </span>
- )}
- </div>
- </div>
-
- <div className="flex flex-col flex-1 px-1.5 min-w-0">
- <p className="text-[10px] md:text-[11px] text-slate-400 dark:text-slate-400 font-bold uppercase tracking-wider truncate mb-1 w-full" title={product.author?.name}>
- {product.author?.name || 'Amania Official'}
- </p>
-
- <div className="h-[40px] md:h-[44px] mb-2 w-full">
- <h3 className="text-sm md:text-[15px] font-extrabold text-slate-900 dark:text-white leading-snug line-clamp-2 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 break-words w-full h-full" title={product.title}>
- {product.title}
- </h3>
- </div>
-
- <div className="mt-auto flex flex-col gap-0.5 w-full min-w-0">
- {!isFree && (
- <span className="text-[10px] md:text-[11px] text-slate-400 dark:text-slate-400 line-through font-bold">
- {formatRupiah(product.price * 5)}
- </span>
- )}
- <div className="flex items-center justify-between gap-1.5 w-full min-w-0">
- <p className={`text-sm lg:text-[15px] font-black tracking-tight truncate ${isFree ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-950 dark:text-white dark:text-white'}`}>
- {formatRupiah(product.price)}
- </p>
-
- {avgRating > 0 ? (
- <div className="flex items-center gap-0.5 shrink-0 bg-white dark:bg-slate-800 dark:bg-slate-700 border border-slate-200 dark:border-slate-700 dark:border-slate-600 px-1.5 py-0.5 rounded-lg shadow-sm dark:shadow-black/10 dark:shadow-none">
- <Star size={10} className="fill-amber-400 text-amber-400"/>
- <span className="text-[10px] font-black text-slate-700 dark:text-slate-300 dark:text-slate-200">{avgRating.toFixed(1)}</span>
- </div>
- ) : (
- <div className="flex items-center gap-0.5 shrink-0 bg-slate-50 dark:bg-slate-800/60 dark:bg-slate-700 border border-slate-200 dark:border-slate-700/60 dark:border-slate-600 px-1.5 py-0.5 rounded-lg">
- <Star size={10} className="fill-slate-300 text-slate-400"/>
- <span className="text-[9px] font-bold text-slate-400 dark:text-slate-400">0.0</span>
- </div>
- )}
- </div>
- </div>
- </div>
-
- </Link>
- );
- })}
- </div>
- ) : (
- <div className="bg-white dark:bg-[#111827] p-16 rounded-[3rem] border border-slate-200 dark:border-slate-700/50 flex flex-col items-center justify-center text-center shadow-lg dark:shadow-black/20 shadow-slate-100/30 dark:shadow-none w-full">
- <div className="w-24 h-24 bg-slate-50 dark:bg-slate-800/60 dark:bg-slate-700 text-slate-300 dark:text-slate-400 rounded-[2rem] flex items-center justify-center mb-6 shadow-sm dark:shadow-black/10 border border-slate-100 dark:border-slate-700/50/30 dark:border-slate-600">
- <FileText size={44} />
- </div>
- <h3 className="text-2xl font-black text-slate-900 dark:text-white mb-2.5">Belum Ada E-Produk</h3>
- <p className="text-slate-500 dark:text-slate-400 font-medium">Aset digital premium sedang disiapkan untuk Anda. Segera kembali!</p>
- </div>
- )}
- </div>
- </section>
-
- {/* 6. ARTIKEL & JURNAL TERBARU */}
- <section className="bg-white dark:bg-slate-800 dark:bg-slate-900/80 border-t border-slate-200 dark:border-slate-700/80 dark:border-slate-800 py-16 md:py-20 w-full min-w-0 relative">
- <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full min-w-0">
- <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 text-center md:text-left w-full min-w-0">
- <div className="min-w-0 w-full">
- <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-indigo-50 dark:bg-indigo-500/10 rounded-full text-indigo-600 dark:text-indigo-400 text-xs font-extrabold uppercase tracking-wider mb-4 border border-indigo-100 dark:border-indigo-500/20">
- <Newspaper size={12} className="text-indigo-500 dark:text-indigo-400"/>
- <span>Wawasan Teknologi</span>
- </div>
- <h2 className="text-3xl md:text-4xl font-black text-slate-950 dark:text-white dark:text-white mb-2.5 tracking-tight flex items-center gap-3">
- <Newspaper className="text-indigo-500 shrink-0" size={32} />
- Jurnal & Wawasan Terkini
- </h2>
- <p className="text-slate-500 dark:text-slate-400 font-medium text-sm md:text-base leading-relaxed break-words w-full">Perluas cakrawala pengetahuan Anda dengan artikel inspiratif dan tren programming dari tim editorial Amania.</p>
- </div>
- <Link href="/articles" className="inline-flex items-center justify-center gap-1.5 text-indigo-600 dark:text-indigo-400 font-bold hover:text-indigo-800 dark:hover:text-indigo-300 shrink-0 min-w-0 text-sm bg-indigo-50 dark:bg-indigo-500/10 hover:bg-indigo-100 dark:hover:bg-indigo-900 border border-indigo-100 dark:border-indigo-500/20 px-6 py-3.5 rounded-2xl">
- <span className="truncate">Eksplorasi Jurnal</span>
- <ChevronRight size={18} className="shrink-0"/>
- </Link>
- </div>
-
- {loading ? (
- <div className="grid grid-cols-1 md:grid-cols-3 gap-8 w-full min-w-0">
- {[1, 2, 3].map(i => (
- <div key={i} className="flex flex-col gap-4 w-full">
- <div className="relative w-full bg-slate-100 dark:bg-slate-700/50 dark:bg-slate-700 rounded-[2rem]" style={{ aspectRatio: '4 / 3' }}></div>
- <div className="h-4 bg-slate-100 dark:bg-slate-700/50 dark:bg-slate-700 rounded w-1/4"></div>
- <div className="h-6 bg-slate-100 dark:bg-slate-700/50 dark:bg-slate-700 rounded w-full"></div>
- </div>
- ))}
- </div>
- ) : articles.length > 0 ? (
- <div className="grid grid-cols-1 md:grid-cols-3 gap-8 w-full min-w-0">
- {articles.map((article) => (
- <Link href={`/articles/${article.slug}`} key={article.id} className="group flex flex-col gap-5 min-w-0 w-full">
-
- <div
- className="relative w-full bg-slate-100 dark:bg-slate-700/50 dark:bg-slate-700 rounded-[2.2rem] border border-slate-200 dark:border-slate-700/50 shadow-md dark:shadow-black/15 dark:shadow-none group-hover:shadow-2xl dark:shadow-black/25 group-hover:shadow-indigo-500/5 dark:group-hover:shadow-none group-hover:-translate-y-1.5 transition-transform duration-300 shrink-0 block"
- style={{ aspectRatio: '4 / 3' }}
- >
- {article.image ? (
- <img loading="lazy" src={`${STORAGE_URL}/${article.image}`} alt={article.title} className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 rounded-[2.2rem]"/>
- ) : (
- <div className="absolute inset-0 w-full h-full flex items-center justify-center bg-slate-50 dark:bg-[#111827] rounded-[2.2rem]"><Newspaper size={40} className="text-slate-300 dark:text-slate-400"/></div>
- )}
- </div>
-
- <div className="min-w-0 w-full px-2">
- <span className="inline-flex items-center gap-1.5 text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest mb-3 bg-indigo-50 dark:bg-indigo-500/10 px-2.5 py-1 rounded-lg border border-indigo-100 dark:border-indigo-500/20">
- {article.category?.name || 'Edukasi IT'}
- </span>
- <h3 className="text-xl font-extrabold text-slate-950 dark:text-white dark:text-white leading-snug line-clamp-2 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 break-words w-full">{article.title}</h3>
- </div>
- </Link>
- ))}
- </div>
- ) : (
- <div className="bg-slate-50 dark:bg-[#111827] p-16 rounded-[3rem] border border-slate-200 dark:border-slate-700/50 flex flex-col items-center justify-center text-center shadow-inner dark:shadow-none w-full">
- <div className="w-24 h-24 bg-white dark:bg-slate-800 dark:bg-slate-700 text-slate-300 dark:text-slate-400 rounded-[2rem] flex items-center justify-center mb-6 shadow-sm dark:shadow-black/10">
- <Newspaper size={44} />
- </div>
- <h3 className="text-2xl font-black text-slate-900 dark:text-white mb-2.5">Belum Ada Artikel</h3>
- <p className="text-slate-500 dark:text-slate-400 font-medium">Tim redaksi sedang memformulasikan info & tips IT terbaik untuk Anda. Tunggu ya!</p>
- </div>
- )}
- </div>
- </section>
-
- {/* 7. CTA KOMUNITAS */}
- <section className="px-4 sm:px-6 lg:px-8 pb-12 pt-8 max-w-7xl mx-auto w-full min-w-0 relative z-10">
- <div className="bg-slate-950 rounded-[3rem] p-10 md:p-16 relative overflow-hidden shadow-2xl dark:shadow-black/25 flex flex-col lg:flex-row items-center justify-between gap-10 border border-slate-900 w-full min-w-0">
- <div className="absolute top-0 right-0 w-80 h-80 bg-indigo-500/10 dark:bg-indigo-500/10 rounded-full pointer-events-none"/>
- <div className="absolute bottom-0 left-0 w-85 h-85 bg-amber-500/5 dark:bg-amber-500/5 rounded-full pointer-events-none"/>
-
- <div className="relative z-10 text-center lg:text-left max-w-2xl space-y-4 min-w-0 w-full">
- <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/20 border border-white/10 rounded-xl text-amber-300 text-xs font-black tracking-wider uppercase">
- <Users size={12} className="text-amber-400"/>
- <span>Amania Exclusive Community</span>
- </div>
- <h2 className="text-3xl md:text-5xl font-black text-white tracking-tight break-words w-full leading-tight">Jangan Belajar Sendirian!<br /> Gabung Komunitas Kami.</h2>
- <p className="text-slate-300 font-medium text-sm md:text-base leading-relaxed break-words w-full max-w-xl">
- Perluas networking, selesaikan error coding bersama ribuan murid lainnya, dan bertukar wawasan secara realtime di grup diskusi eksklusif member Amania.
- </p>
- </div>
-
- <div className="relative z-10 shrink-0 w-full lg:w-auto">
- <Link href="/community" className="inline-flex items-center justify-center gap-3 px-8 py-4 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 dark:text-white rounded-2xl font-black transition-transform hover:scale-105 active:scale-95 shadow-xl dark:shadow-black/20 shadow-amber-400/20 w-full lg:w-auto min-w-0">
- <MessageCircle size={20} className="shrink-0"/>
- <span className="truncate">Gabung Komunitas Sekarang</span>
- </Link>
- </div>
- </div>
- </section>
-
- </div>
- );
+      {/* ═══════════ AJAKAN ═══════════ */}
+      <section className="pb-16 md:pb-24">
+        <Container>
+          <div className="relative overflow-hidden rounded-3xl bg-navy bg-dots px-7 py-12 text-on-navy md:px-14 md:py-16">
+            <div className="grid items-center gap-10 lg:grid-cols-[1.4fr_1fr]">
+              <div>
+                <Eyebrow tone="light">{userName ? 'Komunitas Amania' : 'Mulai gratis'}</Eyebrow>
+                <h2 className="mt-5 font-serif text-3xl font-semibold leading-tight text-white text-balance md:text-[2.75rem]">
+                  {userName ? 'Diskusikan materi, temukan kolaborator, dan tumbuh bersama.' : 'Satu akun untuk tiket, kursus, materi, dan sertifikat Anda.'}
+                </h2>
+              </div>
+              <div className="flex flex-col gap-3 sm:flex-row lg:justify-end">
+                {userName ? (
+                  <ButtonLink href="/community" variant="accent" size="lg">Masuk komunitas <ArrowRight size={17} /></ButtonLink>
+                ) : (
+                  <>
+                    <ButtonLink href="/register" variant="accent" size="lg">Buat akun gratis</ButtonLink>
+                    <ButtonLink href="/courses" variant="light" size="lg" className="!bg-white/10 !text-white hover:!bg-white/15"><BookOpen size={17} /> Lihat kursus</ButtonLink>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </Container>
+      </section>
+    </>
+  );
 }

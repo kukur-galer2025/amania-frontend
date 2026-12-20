@@ -4,9 +4,8 @@ import { safeStorage } from '@/app/utils/safeStorage';
 import React, { useState, useEffect } from 'react';
 import { apiFetch } from '@/app/utils/api';
 import toast from 'react-hot-toast';
-import { 
-  MessageSquare, Loader2, Send, Search, Filter, 
-  CheckCircle2, Clock, ChevronRight, UserCircle2 
+import {
+  MessageSquare, Loader2, Send, CheckCircle2, Clock, ChevronRight, UserCircle2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -27,6 +26,8 @@ export default function DiscussionManagerClient() {
     const userStr = safeStorage.getItem('user');
     if (userStr) setMe(JSON.parse(userStr));
     fetchDiscussions();
+  // Sengaja hanya dijalankan saat dependensi di bawah berubah (muat data awal); fungsi di dalamnya dibuat ulang tiap render sehingga tidak dijadikan dependency.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterStatus]);
 
   const fetchDiscussions = async () => {
@@ -105,14 +106,14 @@ export default function DiscussionManagerClient() {
   };
 
   return (
-    <div className="bg-white rounded-[2rem] border border-slate-200 shadow-sm overflow-hidden flex flex-col md:flex-row h-[700px] max-h-[85vh]">
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col md:flex-row h-[700px] max-h-[85vh]">
       
       {/* ── LEFT PANEL: LIST OF DISCUSSIONS ── */}
       <div className={`w-full md:w-1/3 lg:w-[400px] border-r border-slate-200 flex flex-col bg-slate-50/50 ${activeThread ? 'hidden md:flex' : 'flex'}`}>
         
         {/* Header & Filters */}
         <div className="p-5 border-b border-slate-200 bg-white">
-           <h2 className="text-lg font-black text-slate-800 mb-4">Kotak Masuk</h2>
+           <h2 className="text-lg font-bold text-slate-800 mb-4">Kotak Masuk</h2>
            <div className="flex bg-slate-100 p-1 rounded-xl">
              <button onClick={() => setFilterStatus('all')} className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors ${filterStatus === 'all' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>Semua</button>
              <button onClick={() => setFilterStatus('unanswered')} className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors ${filterStatus === 'unanswered' ? 'bg-white text-rose-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>Belum Dibalas</button>
@@ -190,7 +191,7 @@ export default function DiscussionManagerClient() {
                  <ChevronRight size={20} className="rotate-180" />
                </button>
                <div className="flex-1 min-w-0">
-                  <h3 className="text-base font-black text-slate-800 truncate">{activeThread.lesson?.title}</h3>
+                  <h3 className="text-base font-bold text-slate-800 truncate">{activeThread.lesson?.title}</h3>
                   <p className="text-xs font-bold text-slate-500 truncate">{activeThread.lesson?.section?.course?.title}</p>
                </div>
                <button onClick={() => setDeleteConfirmModal({isOpen: true, id: activeThread.id})} disabled={deletingId === activeThread.id} className="text-xs font-bold text-rose-500 hover:bg-rose-50 px-3 py-1.5 rounded-lg shrink-0">
@@ -254,7 +255,7 @@ export default function DiscussionManagerClient() {
                   <button 
                     type="submit" 
                     disabled={!replyBody.trim() || sendingReply}
-                    className="px-5 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-colors disabled:opacity-50 flex items-center gap-2 shadow-lg shadow-indigo-500/20"
+                    className="px-5 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-colors disabled:opacity-50 flex items-center gap-2 shadow-lg shadow-slate-900/5"
                   >
                     {sendingReply ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
                     <span className="hidden sm:inline">Kirim</span>
@@ -279,7 +280,7 @@ export default function DiscussionManagerClient() {
               className="bg-white rounded-2xl shadow-2xl relative max-w-sm w-full overflow-hidden flex flex-col border border-slate-200"
             >
               <div className="p-6">
-                 <h3 className="text-lg font-black text-slate-900 mb-2">Hapus Diskusi?</h3>
+                 <h3 className="text-lg font-bold text-slate-900 mb-2">Hapus Diskusi?</h3>
                  <p className="text-sm text-slate-500 leading-relaxed">
                    Apakah Anda yakin ingin menghapus seluruh diskusi ini beserta semua balasannya? Tindakan ini tidak dapat dibatalkan.
                  </p>

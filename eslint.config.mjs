@@ -5,6 +5,13 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    rules: {
+      // Gambar berasal dari storage Laravel (host & ukuran dinamis) dan BrokenImageGuard
+      // bergantung pada event error milik <img>; next/image tidak cocok untuk kasus ini.
+      "@next/next/no-img-element": "off",
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

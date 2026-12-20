@@ -1,210 +1,153 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
-import { Award, CheckCircle2, XCircle, ArrowRight, RefreshCcw, Loader2, Bot, Sparkles } from 'lucide-react';
-import { apiFetch } from '@/app/utils/api';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ArrowRight, Award, Bot, FileQuestion, Loader2, RefreshCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import confetti from 'canvas-confetti';
 
-export default function ExamClient({ slug, isDark = true, onPassed }: { slug: string, isDark?: boolean, onPassed: () => void }) {
+import { apiFetch } from '@/app/utils/api';
+import { cx } from '@/app/components/ui/format';
+
+type Question = { id: number; question_text: string; option_a: string; option_b: string; option_c: string; option_d: string };
+type Exam = { title: string; description?: string | null; passing_score: number; questions: Question[] };
+type Attempt = { score: number; is_passed: boolean; passing_score?: number; ai_feedback?: string | null; certificate_created?: boolean };
+
+const OPTS = ['A', 'B', 'C', 'D'] as const;
+const optText = (q: Question, o: (typeof OPTS)[number]) => ({ A: q.option_a, B: q.option_b, C: q.option_c, D: q.option_d })[o];
+
+export default function ExamClient({ slug, onPassed }: { slug: string; onPassed: () => void }) {
   const [loading, setLoading] = useState(true);
-  const [exam, setExam] = useState<any>(null);
-  const [lastAttempt, setLastAttempt] = useState<any>(null);
+  const [exam, setExam] = useState<Exam | null>(null);
+  const [last, setLast] = useState<Attempt | null>(null);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [submitting, setSubmitting] = useState(false);
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<Attempt | null>(null);
+  const [confirmPartial, setConfirmPartial] = useState(false);
 
-  useEffect(() => {
-    fetchExam();
-  }, [slug]);
-
-  const fetchExam = async () => {
-    setLoading(true);
+  const load = useCallback(async () => {
     try {
       const res = await apiFetch(`/my-courses/${slug}/exam`);
       const json = await res.json();
-      if (res.ok && json.success) {
-        setExam(json.data);
-        setLastAttempt(json.last_attempt);
-      }
+      if (res.ok && json.success) { setExam(json.data); setLast(json.last_attempt || null); }
     } catch {
-      toast.error('Gagal memuat ujian');
+      toast.error('Gagal memuat ujian.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [slug]);
 
-  const handleSelect = (qId: number, option: string) => {
-    setAnswers(prev => ({ ...prev, [qId]: option }));
-  };
+  useEffect(() => { load(); }, [load]);
 
-  const submitExam = async () => {
+  const total = exam?.questions.length || 0;
+  const answered = Object.keys(answers).length;
+
+  const submit = async () => {
     if (!exam) return;
-    if (Object.keys(answers).length < exam.questions.length) {
-      if (!confirm('Anda belum menjawab semua soal. Yakin ingin mengumpulkan?')) return;
-    }
-
+    if (answered < total && !confirmPartial) { setConfirmPartial(true); return; }
     setSubmitting(true);
     try {
-      const res = await apiFetch(`/my-courses/${slug}/exam/submit`, {
-        method: 'POST',
-        body: JSON.stringify({ answers })
-      });
+      const res = await apiFetch(`/my-courses/${slug}/exam/submit`, { method: 'POST', body: JSON.stringify({ answers }) });
       const json = await res.json();
       if (res.ok && json.success) {
         setResult(json.data);
         if (json.data.is_passed) {
-          confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
-          if (json.data.certificate_created) {
-             toast.success('Sertifikat kelulusan berhasil dibuat!');
-             onPassed();
-          }
+          confetti({ particleCount: 110, spread: 70, origin: { y: 0.55 }, colors: ['#0f1b3d', '#f59e0b', '#fbbf24', '#ffffff'] });
+          if (json.data.certificate_created) { toast.success('Sertifikat kelulusan sudah dibuat!'); onPassed(); }
         }
       } else {
-        toast.error(json.message || 'Gagal mengirim ujian');
+        toast.error(json.message || 'Gagal mengirim jawaban.');
       }
     } catch {
-      toast.error('Terjadi kesalahan');
+      toast.error('Terjadi kesalahan koneksi.');
     } finally {
       setSubmitting(false);
+      setConfirmPartial(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
-  if (loading) return <div className="flex justify-center p-20"><Loader2 className="animate-spin text-emerald-500" size={40} /></div>;
+  if (loading) return <div className="flex justify-center py-24 text-ink-3"><Loader2 size={28} className="animate-spin" /></div>;
 
-  if (!exam) return (
-    <div className={`flex flex-col items-center justify-center p-20 text-center rounded-2xl m-4 ${isDark ? 'bg-slate-900' : 'bg-white shadow-sm border border-slate-200'}`}>
-      <Award size={48} className="text-slate-400 mb-4" />
-      <h2 className={`text-xl font-bold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Ujian Tidak Tersedia</h2>
-      <p className="text-sm text-slate-500">Kursus ini belum memiliki ujian akhir.</p>
-    </div>
-  );
+  if (!exam) {
+    return (
+      <div className="mx-auto max-w-md px-6 py-24 text-center">
+        <FileQuestion size={36} className="mx-auto text-ink-3" />
+        <p className="mt-4 font-serif text-2xl font-semibold text-ink">Ujian belum tersedia</p>
+        <p className="mt-2 text-[15px] text-ink-2">Instruktur belum menyiapkan ujian akhir untuk kursus ini.</p>
+      </div>
+    );
+  }
 
   if (result) {
+    const pass = result.passing_score ?? exam.passing_score;
     return (
-      <div className={`flex flex-col items-center justify-center p-10 sm:p-20 text-center rounded-2xl m-4 shadow-xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-        {result.is_passed ? (
-          <div className="w-24 h-24 bg-emerald-500/20 text-emerald-500 rounded-full flex items-center justify-center mb-6">
-            <CheckCircle2 size={48} />
-          </div>
-        ) : (
-          <div className="w-24 h-24 bg-rose-500/20 text-rose-500 rounded-full flex items-center justify-center mb-6">
-            <XCircle size={48} />
-          </div>
-        )}
-        <h2 className={`text-3xl font-black mb-2 ${result.is_passed ? 'text-emerald-500' : 'text-rose-500'}`}>
-          {result.is_passed ? 'LULUS!' : 'BELUM LULUS'}
-        </h2>
-        <p className="text-slate-400 mb-8 font-medium">Nilai Minimum: {result.passing_score}</p>
-        
-        <div className={`px-10 py-8 rounded-2xl border mb-8 inline-block ${isDark ? 'bg-black/50 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-           <p className="text-sm font-bold text-slate-500 mb-2 uppercase tracking-widest">Skor Anda</p>
-           <p className={`text-6xl font-black ${result.is_passed ? (isDark ? 'text-white' : 'text-slate-800') : 'text-slate-400'}`}>{result.score}</p>
+      <div className="mx-auto max-w-2xl px-5 py-12 sm:py-16">
+        <div className={cx('rounded-2xl p-8 text-center sm:p-10', result.is_passed ? 'bg-navy text-white' : 'border border-line bg-surface')}>
+          <p className={cx('text-[11.5px] font-semibold uppercase tracking-[0.18em]', result.is_passed ? 'text-amber-300' : 'text-ink-3')}>Hasil ujian akhir</p>
+          <p className={cx('mt-5 font-serif text-7xl font-semibold tabular-nums', !result.is_passed && 'text-ink')}>{result.score}</p>
+          <p className={cx('mt-2 text-sm', result.is_passed ? 'text-white/70' : 'text-ink-3')}>Nilai minimum lulus {pass}</p>
+          <p className={cx('mt-6 font-serif text-2xl font-semibold', result.is_passed ? '' : 'text-ink')}>{result.is_passed ? 'Selamat, Anda lulus!' : 'Belum lulus kali ini'}</p>
+          {result.is_passed && <p className="mt-2 inline-flex items-center gap-2 text-[14px] text-white/75"><Award size={16} className="text-amber-300" />Sertifikat tersedia di bagian atas ruang belajar.</p>}
         </div>
 
         {result.ai_feedback && (
-          <div className={`max-w-2xl text-left p-6 sm:p-8 rounded-3xl border mb-8 shadow-lg relative overflow-hidden ${isDark ? 'bg-indigo-950/30 border-indigo-500/30' : 'bg-indigo-50 border-indigo-200'}`}>
-            <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/10 blur-3xl rounded-full"></div>
-            <div className="absolute bottom-0 left-0 w-32 h-32 bg-emerald-500/10 blur-3xl rounded-full"></div>
-            
-            <div className="flex items-center gap-3 mb-4 relative z-10">
-              <div className="w-10 h-10 rounded-full bg-indigo-500 flex items-center justify-center text-white shadow-md">
-                <Bot size={20} />
-              </div>
-              <div>
-                <h3 className={`font-bold text-lg flex items-center gap-2 ${isDark ? 'text-indigo-300' : 'text-indigo-700'}`}>
-                  Evaluasi AI Mentor <Sparkles size={16} className="text-amber-400" />
-                </h3>
-                <p className="text-xs opacity-70">Berdasarkan hasil jawaban Anda</p>
-              </div>
-            </div>
-            
-            <div className={`prose prose-sm max-w-none relative z-10 ${isDark ? 'prose-invert prose-p:text-slate-300' : 'prose-slate prose-p:text-slate-700'}`}>
-              {result.ai_feedback.split('\n').map((paragraph: string, i: number) => (
-                paragraph.trim() ? <p key={i}>{paragraph}</p> : <br key={i} />
-              ))}
+          <div className="mt-6 rounded-2xl border border-line bg-surface p-6 sm:p-8">
+            <p className="flex items-center gap-2.5 text-sm font-semibold text-ink"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent-soft text-accent"><Bot size={16} /></span>Evaluasi AI Mentor</p>
+            <div className="mt-4 space-y-3 text-[15px] leading-relaxed text-ink-2">
+              {result.ai_feedback.split('\n').filter((p) => p.trim()).map((p, i) => <p key={i}>{p}</p>)}
             </div>
           </div>
         )}
 
-        {!result.is_passed && (
-          <button onClick={() => { setResult(null); setAnswers({}); }} className={`px-8 py-3 font-bold rounded-xl transition-colors flex items-center gap-2 ${isDark ? 'bg-slate-800 text-white hover:bg-slate-700' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
-            <RefreshCcw size={18} /> Coba Lagi
-          </button>
-        )}
+        <div className="mt-8 flex justify-center">
+          {!result.is_passed
+            ? <button type="button" onClick={() => { setResult(null); setAnswers({}); }} className="inline-flex h-11 items-center gap-2 rounded-xl bg-ink px-6 text-sm font-semibold text-paper hover:bg-ink/90"><RefreshCcw size={16} />Coba lagi</button>
+            : <button type="button" onClick={() => setResult(null)} className="text-sm font-medium text-ink-2 hover:text-ink">Lihat soal</button>}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className={`p-4 sm:p-8 md:p-12 min-h-screen ${isDark ? 'bg-slate-950 text-slate-200' : 'bg-white text-slate-800'}`}>
-      <div className="max-w-3xl mx-auto">
-        <div className={`p-6 sm:p-8 rounded-3xl border mb-8 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xl ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-           <div>
-             <div className="flex items-center gap-2 mb-2">
-               <Award className="text-amber-500" size={24} />
-               <h1 className={`text-2xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>{exam.title}</h1>
-             </div>
-             <p className={`text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{exam.description || 'Ujian Akhir Kursus. Jawab semua pertanyaan dengan benar.'}</p>
-           </div>
-           <div className={`px-4 py-3 rounded-2xl border text-center shrink-0 min-w-[120px] ${isDark ? 'bg-black/50 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
-             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">KKM / Lulus</p>
-             <p className="text-xl font-black text-amber-500">{exam.passing_score}</p>
-           </div>
-        </div>
+    <div className="mx-auto max-w-3xl px-5 py-10 sm:py-14">
+      <p className="text-[11.5px] font-semibold uppercase tracking-[0.18em] text-accent">Ujian akhir</p>
+      <h1 className="mt-3 font-serif text-3xl font-semibold leading-tight text-ink sm:text-4xl">{exam.title}</h1>
+      <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{exam.description || 'Jawab seluruh soal untuk menyelesaikan kursus dan memperoleh sertifikat.'}</p>
+      <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+        <div><dt className="inline text-ink-3">Soal </dt><dd className="inline font-semibold text-ink">{total}</dd></div>
+        <div><dt className="inline text-ink-3">Nilai lulus </dt><dd className="inline font-semibold text-ink">{exam.passing_score}</dd></div>
+        {last && <div><dt className="inline text-ink-3">Percobaan terakhir </dt><dd className="inline font-semibold text-ink">{last.score} · {last.is_passed ? 'Lulus' : 'Belum lulus'}</dd> <button type="button" onClick={() => setResult(last)} className="ml-1 text-accent underline-offset-2 hover:underline">detail</button></div>}
+      </dl>
 
-        {lastAttempt && (
-          <div className={`mb-8 p-4 rounded-xl border flex flex-col sm:flex-row items-center justify-between gap-4 ${lastAttempt.is_passed ? (isDark ? 'bg-emerald-900/20 border-emerald-500/30 text-emerald-400' : 'bg-emerald-50 border-emerald-200 text-emerald-600') : (isDark ? 'bg-rose-900/20 border-rose-500/30 text-rose-400' : 'bg-rose-50 border-rose-200 text-rose-600')}`}>
-             <div className="flex items-center gap-4">
-               {lastAttempt.is_passed ? <CheckCircle2 size={32} className="opacity-50" /> : <XCircle size={32} className="opacity-50" />}
-               <div>
-                 <p className="text-xs font-bold uppercase mb-1">Percobaan Terakhir</p>
-                 <p className="text-sm">Skor: <span className="font-black text-lg">{lastAttempt.score}</span> - {lastAttempt.is_passed ? 'Lulus' : 'Belum Lulus'}</p>
-               </div>
-             </div>
-             {lastAttempt.ai_feedback && (
-               <button onClick={() => setResult(lastAttempt)} className={`text-xs px-4 py-2 rounded-lg font-bold flex items-center gap-2 transition-colors ${isDark ? 'bg-black/30 hover:bg-black/50' : 'bg-white/50 hover:bg-white border'}`}>
-                 <Bot size={14} /> Lihat Evaluasi AI
-               </button>
-             )}
+      <ol className="mt-10 space-y-5">
+        {exam.questions.map((q, i) => (
+          <li key={q.id} className="rounded-2xl border border-line bg-surface p-5 sm:p-7">
+            <p className="flex gap-3 text-[16px] font-medium leading-relaxed text-ink"><span className="font-serif text-lg font-semibold text-ink-3">{i + 1}.</span>{q.question_text}</p>
+            <div className="mt-5 grid gap-2.5">
+              {OPTS.map((o) => {
+                const sel = answers[q.id] === o;
+                return (
+                  <button key={o} type="button" onClick={() => setAnswers((a) => ({ ...a, [q.id]: o }))} aria-pressed={sel}
+                    className={cx('flex items-start gap-3.5 rounded-xl border px-4 py-3.5 text-left transition-colors', sel ? 'border-ink bg-ink text-paper' : 'border-line hover:border-ink/40')}>
+                    <span className={cx('flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold', sel ? 'bg-amber-400 text-navy' : 'border border-line-strong text-ink-3')}>{o}</span>
+                    <span className={cx('text-[15px] leading-relaxed', !sel && 'text-ink-2')}>{optText(q, o)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      <div className="sticky bottom-0 -mx-5 mt-8 border-t border-line bg-paper/95 px-5 py-4 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:backdrop-blur-none">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm text-ink-2"><span className="font-semibold text-ink">{answered}</span> dari {total} soal terjawab</p>
+            {confirmPartial && <p className="text-[13px] text-rose-600">{total - answered} soal belum dijawab. Tekan lagi untuk tetap mengumpulkan.</p>}
           </div>
-        )}
-
-        <div className="space-y-8">
-          {exam.questions?.map((q: any, i: number) => (
-             <div key={q.id} className={`border rounded-3xl p-6 sm:p-8 shadow-lg ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-                <p className="text-sm font-black text-slate-500 mb-4 uppercase tracking-widest">Pertanyaan {i + 1} dari {exam.questions.length}</p>
-                <p className={`text-lg font-bold mb-6 leading-relaxed ${isDark ? 'text-white' : 'text-slate-900'}`}>{q.question_text}</p>
-                
-                <div className="space-y-3">
-                   {(['A','B','C','D'] as const).map(opt => {
-                     const isSelected = answers[q.id] === opt;
-                     const optText = opt === 'A' ? q.option_a : opt === 'B' ? q.option_b : opt === 'C' ? q.option_c : q.option_d;
-                     
-                     return (
-                       <button
-                         key={opt}
-                         onClick={() => handleSelect(q.id, opt)}
-                         className={`w-full text-left p-4 rounded-2xl border-2 transition-all flex items-start gap-4 ${isSelected ? (isDark ? 'bg-emerald-500/10 border-emerald-500' : 'bg-emerald-50 border-emerald-500') : (isDark ? 'bg-black/20 border-slate-800 hover:border-slate-600 hover:bg-slate-800' : 'bg-slate-50 border-slate-200 hover:border-slate-300 hover:bg-slate-100')}`}
-                       >
-                          <div className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 text-xs font-black ${isSelected ? 'bg-emerald-500 text-white' : (isDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-200 text-slate-500')}`}>
-                             {opt}
-                          </div>
-                          <p className={`font-medium ${isSelected ? 'text-emerald-500 font-bold' : (isDark ? 'text-slate-300' : 'text-slate-700')}`}>{optText}</p>
-                       </button>
-                     );
-                   })}
-                </div>
-             </div>
-          ))}
-        </div>
-
-        <div className="mt-10 flex justify-end">
-           <button onClick={submitExam} disabled={submitting} className="flex items-center gap-2 px-8 py-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-2xl shadow-[0_0_20px_rgba(16,185,129,0.3)] transition-all active:scale-95 disabled:opacity-50 disabled:pointer-events-none">
-              {submitting ? <Loader2 className="animate-spin" /> : 'Kumpulkan Jawaban'}
-              {!submitting && <ArrowRight size={20} />}
-           </button>
+          <button type="button" onClick={submit} disabled={submitting} className="inline-flex h-11 items-center gap-2 rounded-xl bg-ink px-6 text-sm font-semibold text-paper hover:bg-ink/90 disabled:opacity-60">
+            {submitting ? <Loader2 size={16} className="animate-spin" /> : <ArrowRight size={16} />}Kumpulkan jawaban
+          </button>
         </div>
       </div>
     </div>

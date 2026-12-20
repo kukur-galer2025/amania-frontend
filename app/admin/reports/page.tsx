@@ -44,7 +44,7 @@ export default function AdminReportsPage() {
             setDropdownEvents(json.all_events);
         }
       }
-    } catch (error) {
+    } catch {
       toast.error("Gagal memuat ringkasan laporan.");
     } finally {
       setLoading(false);
@@ -54,6 +54,8 @@ export default function AdminReportsPage() {
   // Otomatis refresh data tabel jika filter diubah
   useEffect(() => {
     fetchReportSummary();
+  // Sengaja hanya dijalankan saat dependensi di bawah berubah (muat data awal); fungsi di dalamnya dibuat ulang tiap render sehingga tidak dijadikan dependency.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedEvent, selectedStatus, selectedTier]); 
 
   // --- FUNGSI DOWNLOAD PDF ---
@@ -81,7 +83,7 @@ export default function AdminReportsPage() {
       window.URL.revokeObjectURL(downloadUrl);
 
       toast.success("Laporan PDF berhasil diunduh!", { id: loadToast });
-    } catch (error) {
+    } catch {
       toast.error("Terjadi kesalahan saat mengekspor PDF.", { id: loadToast });
     } finally {
       setIsExporting(false);
@@ -109,7 +111,7 @@ export default function AdminReportsPage() {
           </div>
           <div>
             <p className="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5 md:mb-1">Total Program</p>
-            <h3 className="text-xl md:text-2xl font-black text-slate-900">{globalStats.total_event} <span className="text-xs md:text-sm font-medium text-slate-500">Event</span></h3>
+            <h3 className="text-xl md:text-2xl font-bold text-slate-900">{globalStats.total_event} <span className="text-xs md:text-sm font-medium text-slate-500">Event</span></h3>
           </div>
         </div>
 
@@ -119,7 +121,7 @@ export default function AdminReportsPage() {
           </div>
           <div>
             <p className="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5 md:mb-1">Omset Terfilter</p>
-            <h3 className="text-xl md:text-2xl font-black text-slate-900">Rp {(globalStats.total_semua_pendapatan || 0).toLocaleString('id-ID')}</h3>
+            <h3 className="text-xl md:text-2xl font-bold text-slate-900">Rp {(globalStats.total_semua_pendapatan || 0).toLocaleString('id-ID')}</h3>
           </div>
         </div>
 
@@ -129,7 +131,7 @@ export default function AdminReportsPage() {
           </div>
           <div>
             <p className="text-[10px] md:text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5 md:mb-1">Tiket Terjual</p>
-            <h3 className="text-xl md:text-2xl font-black text-slate-900">{globalStats.total_semua_peserta} <span className="text-xs md:text-sm font-medium text-slate-500">Peserta</span></h3>
+            <h3 className="text-xl md:text-2xl font-bold text-slate-900">{globalStats.total_semua_peserta} <span className="text-xs md:text-sm font-medium text-slate-500">Peserta</span></h3>
           </div>
         </div>
       </div>
@@ -190,7 +192,7 @@ export default function AdminReportsPage() {
               <div className="pt-1 md:pt-2">
                 <button 
                   type="submit" disabled={isExporting || loading}
-                  className="w-full bg-rose-600 text-white font-bold text-xs md:text-sm py-3 md:py-4 rounded-xl hover:bg-rose-700 shadow-lg md:shadow-xl shadow-rose-200 transition-all flex items-center justify-center gap-2 md:gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full bg-rose-600 text-white font-bold text-xs md:text-sm py-3 md:py-4 rounded-xl hover:bg-rose-700 shadow-lg md:shadow-xl shadow-slate-900/5 transition-all flex items-center justify-center gap-2 md:gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isExporting ? <Loader2 size={16} className="animate-spin md:w-[18px] md:h-[18px]" /> : <FileText size={16} className="md:w-[18px] md:h-[18px]" />}
                   {isExporting ? 'MENYUSUN PDF...' : 'DOWNLOAD LAPORAN PDF'}
@@ -219,9 +221,9 @@ export default function AdminReportsPage() {
               <table className="min-w-full divide-y divide-slate-200 min-w-[500px]">
                 <thead className="bg-white border-b border-slate-100">
                   <tr>
-                    <th className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest">Nama Program</th>
-                    <th className="px-4 md:px-6 py-3 md:py-4 text-center text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest">Pendaftar</th>
-                    <th className="px-4 md:px-6 py-3 md:py-4 text-right text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest">Total Nominal</th>
+                    <th className="px-4 md:px-6 py-3 md:py-4 text-left text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-widest">Nama Program</th>
+                    <th className="px-4 md:px-6 py-3 md:py-4 text-center text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-widest">Pendaftar</th>
+                    <th className="px-4 md:px-6 py-3 md:py-4 text-right text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-widest">Total Nominal</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50 font-medium">
@@ -257,7 +259,7 @@ export default function AdminReportsPage() {
                           </span>
                         </td>
                         <td className="px-4 md:px-6 py-3 md:py-4 whitespace-nowrap text-right">
-                          <div className="text-xs md:text-sm font-black text-emerald-600">
+                          <div className="text-xs md:text-sm font-bold text-emerald-600">
                             Rp {(ev.total_pendapatan || 0).toLocaleString('id-ID')}
                           </div>
                         </td>

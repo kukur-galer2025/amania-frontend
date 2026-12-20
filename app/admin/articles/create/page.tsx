@@ -51,7 +51,7 @@ export default function CreateArticlePage() {
         const data = await res.json();
         setCategories(data.data || []);
         if (data.data?.length > 0) setCategoryId(data.data[0].id);
-      } catch (err) {
+      } catch {
         toast.error("Gagal menarik daftar kategori");
       }
     };
@@ -130,7 +130,7 @@ export default function CreateArticlePage() {
         
         toast.error(errorMessage, { id: loadToast });
       }
-    } catch (err) {
+    } catch {
       toast.error("Kesalahan koneksi ke server. Pastikan API menyala.", { id: loadToast });
     } finally {
       setLoading(false);
@@ -146,7 +146,7 @@ export default function CreateArticlePage() {
           <ArrowLeft size={16} className="md:w-[18px] md:h-[18px] group-hover:-translate-x-1 transition-transform" />
         </Link>
         <div>
-          <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">Tulis Artikel</h1>
+          <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">Tulis Artikel</h1>
           <p className="text-xs md:text-sm text-slate-500 mt-0.5 md:mt-1">Publikasikan konten jurnal Amania terbaru.</p>
         </div>
       </div>
@@ -155,10 +155,10 @@ export default function CreateArticlePage() {
         
         {/* KOLOM KIRI (KONTEN) */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white p-4 sm:p-6 md:p-8 rounded-2xl md:rounded-[32px] border border-slate-200 shadow-sm space-y-5 md:space-y-6">
+          <div className="bg-white p-4 sm:p-6 md:p-8 rounded-2xl md:rounded-2xl border border-slate-200 shadow-sm space-y-5 md:space-y-6">
             
             <div>
-              <label className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 block flex items-center gap-1.5">
+              <label className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 block flex items-center gap-1.5">
                 <span className={validationErrors.title ? 'text-rose-500' : ''}>Judul Artikel</span>
               </label>
               <input 
@@ -173,7 +173,7 @@ export default function CreateArticlePage() {
             </div>
 
             <div>
-              <label className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 block flex items-center gap-1.5">
+              <label className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 block flex items-center gap-1.5">
                 <span className={validationErrors.content ? 'text-rose-500' : ''}>Isi Konten Utama</span>
               </label>
               <div className={`rounded-xl md:rounded-2xl overflow-hidden border bg-white ${validationErrors.content ? 'border-rose-400' : 'border-slate-200'}`}>
@@ -183,7 +183,7 @@ export default function CreateArticlePage() {
             </div>
 
             <div className="pt-2 md:pt-4">
-              <label className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 flex items-center gap-1.5 md:gap-2">
+              <label className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 flex items-center gap-1.5 md:gap-2">
                 <Hash size={12} className={`${validationErrors.tags ? 'text-rose-500' : 'text-indigo-500'} md:w-3.5 md:h-3.5`} /> 
                 <span className={validationErrors.tags ? 'text-rose-500' : ''}>Tags (Pisahkan dengan koma)</span>
               </label>
@@ -201,11 +201,11 @@ export default function CreateArticlePage() {
 
         {/* KOLOM KANAN (SETTING & PUBLISH) */}
         <div className="space-y-6">
-          <div className="bg-white p-5 md:p-6 rounded-2xl md:rounded-[32px] border border-slate-200 shadow-sm space-y-5 md:space-y-6 lg:sticky lg:top-24">
+          <div className="bg-white p-5 md:p-6 rounded-2xl md:rounded-2xl border border-slate-200 shadow-sm space-y-5 md:space-y-6 lg:sticky lg:top-24">
             
             <div className="flex flex-row lg:flex-col gap-4 md:gap-6">
               <div className="flex-1">
-                <label className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 block flex items-center gap-1.5">
+                <label className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 block flex items-center gap-1.5">
                   <span className={validationErrors.article_category_id ? 'text-rose-500' : ''}>Kategori</span>
                 </label>
                 <select 
@@ -223,7 +223,7 @@ export default function CreateArticlePage() {
               </div>
 
               <div className="flex-1">
-                <label className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 block flex items-center gap-1.5">
+                <label className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 block flex items-center gap-1.5">
                   <span className={validationErrors.read_time ? 'text-rose-500' : ''}>Waktu Baca (Menit)</span>
                 </label>
                 <div className="relative">
@@ -244,7 +244,7 @@ export default function CreateArticlePage() {
 
             <div>
               <div className="flex justify-between items-center mb-2 md:mb-3">
-                <label className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-1.5">
+                <label className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] flex items-center gap-1.5">
                   <span className={validationErrors.image ? 'text-rose-500' : ''}>Thumbnail</span>
                 </label>
                 <span className="text-[8px] md:text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">MAKS 5MB</span>
@@ -254,7 +254,7 @@ export default function CreateArticlePage() {
                 className={`w-full aspect-video rounded-xl md:rounded-2xl border-2 border-dashed flex flex-col items-center justify-center cursor-pointer transition-all overflow-hidden group ${validationErrors.image ? 'border-rose-400 bg-rose-50 hover:border-rose-500' : 'border-slate-200 hover:border-indigo-400 bg-slate-50'}`}
               >
                 {imagePreview ? (
-                  <img loading="lazy" src={imagePreview} alt="Preview" className="w-full h-full object-cover transition-transform group-hover:scale-105" />
+                  <img loading="lazy" src={imagePreview} alt="Preview" className="w-full h-full object-cover transition-transform" />
                 ) : (
                   <>
                     <ImageIcon size={20} className={`md:w-6 md:h-6 mb-1.5 md:mb-2 transition-colors ${validationErrors.image ? 'text-rose-400' : 'text-slate-300 group-hover:text-indigo-500'}`} />
@@ -267,19 +267,19 @@ export default function CreateArticlePage() {
             </div>
 
             <div>
-              <label className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 block">Status Visibilitas</label>
+              <label className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 block">Status Visibilitas</label>
               <div className="flex gap-2 p-1.5 bg-slate-50 rounded-xl md:rounded-2xl border border-slate-100">
-                <button type="button" onClick={() => setIsPublished(1)} className={`flex-1 py-2 md:py-2.5 rounded-lg md:rounded-xl text-[9px] md:text-[10px] font-black uppercase transition-all ${isPublished === 1 ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-400'}`}>Publik</button>
-                <button type="button" onClick={() => setIsPublished(0)} className={`flex-1 py-2 md:py-2.5 rounded-lg md:rounded-xl text-[9px] md:text-[10px] font-black uppercase transition-all ${isPublished === 0 ? 'bg-white text-slate-600 shadow-sm' : 'text-slate-400'}`}>Draft</button>
+                <button type="button" onClick={() => setIsPublished(1)} className={`flex-1 py-2 md:py-2.5 rounded-lg md:rounded-xl text-[9px] md:text-[10px] font-bold uppercase transition-all ${isPublished === 1 ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-400'}`}>Publik</button>
+                <button type="button" onClick={() => setIsPublished(0)} className={`flex-1 py-2 md:py-2.5 rounded-lg md:rounded-xl text-[9px] md:text-[10px] font-bold uppercase transition-all ${isPublished === 0 ? 'bg-white text-slate-600 shadow-sm' : 'text-slate-400'}`}>Draft</button>
               </div>
             </div>
 
             <button 
               type="submit" 
               disabled={loading}
-              className="w-full bg-indigo-600 text-white py-3 md:py-4 rounded-xl md:rounded-2xl text-xs md:text-sm font-black hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 flex items-center justify-center gap-2 md:gap-3 disabled:opacity-70 group"
+              className="w-full bg-indigo-600 text-white py-3 md:py-4 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-slate-900/5 flex items-center justify-center gap-2 md:gap-3 disabled:opacity-70 group"
             >
-              {loading ? <Loader2 size={16} className="animate-spin md:w-[18px] md:h-[18px]" /> : <Save size={16} className="md:w-[18px] md:h-[18px] group-hover:scale-110 transition-transform" />}
+              {loading ? <Loader2 size={16} className="animate-spin md:w-[18px] md:h-[18px]" /> : <Save size={16} className="md:w-[18px] md:h-[18px] transition-transform" />}
               {loading ? 'MEMPROSES...' : 'TERBITKAN ARTIKEL'}
             </button>
           </div>

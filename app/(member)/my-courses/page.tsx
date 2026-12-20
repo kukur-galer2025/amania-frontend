@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import MyCoursesClient from './MyCoursesClient';
+import AuthGate from '@/app/components/AuthGate';
 
 export const metadata: Metadata = {
  title: 'Kursus Saya | Amania',
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function MyCoursesPage() {
- return <MyCoursesClient />;
+ return <AuthGate feature="Kursus Saya" icon="course" description="Lanjutkan belajar dari materi terakhir dan pantau progres semua kursus Anda."><MyCoursesClient /></AuthGate>;
 }

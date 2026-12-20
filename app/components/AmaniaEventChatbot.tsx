@@ -88,7 +88,7 @@ const sanitizeCard = (raw: any): RichCard | null => {
 // TIPOGRAFI MARKDOWN (jawaban bot)
 // ──────────────────────────────────────────────
 const LINK_CLS =
-  'inline-flex items-center gap-1 font-semibold text-violet-600 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300 underline decoration-violet-300/70 dark:decoration-violet-500/50 underline-offset-[3px] transition-colors';
+  'inline-flex items-center gap-1 font-semibold text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 underline decoration-amber-300/70 dark:decoration-amber-500/50 underline-offset-[3px] transition-colors';
 const TEXT_CLS = 'text-[13.5px] leading-[1.65] text-slate-700 dark:text-slate-200';
 
 const MarkdownComponents = {
@@ -120,7 +120,7 @@ const MarkdownComponents = {
   ul: ({ children }: any) => <ul className="mb-2.5 last:mb-0 space-y-1.5">{children}</ul>,
   // `ordered` diteruskan ke <li> agar daftar bernomor tidak ikut mendapat titik penanda daftar biasa
   ol: ({ children }: any) => (
-    <ol className="mb-2.5 last:mb-0 list-decimal pl-5 space-y-1.5 marker:font-semibold marker:text-violet-500">
+    <ol className="mb-2.5 last:mb-0 list-decimal pl-5 space-y-1.5 marker:font-semibold marker:text-amber-500">
       {React.Children.map(children, (c) => (React.isValidElement(c) ? React.cloneElement(c as any, { ordered: true }) : c))}
     </ol>
   ),
@@ -129,14 +129,14 @@ const MarkdownComponents = {
       <li className={`pl-1 ${TEXT_CLS}`}>{children}</li>
     ) : (
       <li className={`flex items-start gap-2.5 ${TEXT_CLS}`}>
-        <span className="mt-[0.62em] h-1.5 w-1.5 shrink-0 rounded-full bg-gradient-to-br from-violet-500 to-indigo-500" />
+        <span className="mt-[0.62em] h-1.5 w-1.5 shrink-0 rounded-full bg-gradient-to-br from-amber-500 to-amber-500" />
         <span className="min-w-0 flex-1">{children}</span>
       </li>
     ),
   strong: ({ children }: any) => <strong className="font-semibold text-slate-900 dark:text-white">{children}</strong>,
   em: ({ children }: any) => <em className="italic text-slate-600 dark:text-slate-300">{children}</em>,
   code: ({ children }: any) => (
-    <code className="rounded-md border border-slate-200/80 bg-slate-100 px-1.5 py-0.5 font-mono text-[11.5px] font-medium text-violet-700 dark:border-white/10 dark:bg-white/10 dark:text-violet-200">
+    <code className="rounded-md border border-slate-200/80 bg-slate-100 px-1.5 py-0.5 font-mono text-[11.5px] font-medium text-amber-700 dark:border-white/10 dark:bg-white/10 dark:text-amber-200">
       {children}
     </code>
   ),
@@ -163,7 +163,7 @@ const MarkdownComponents = {
 function MdHeading({ children }: { children?: React.ReactNode }) {
   return (
     <h3 className="mb-1.5 mt-3 flex items-center gap-2 text-[14px] font-semibold tracking-tight text-slate-900 first:mt-0 dark:text-white">
-      <span className="h-3.5 w-1 shrink-0 rounded-full bg-gradient-to-b from-amber-300 via-violet-500 to-indigo-600" />
+      <span className="h-3.5 w-1 shrink-0 rounded-full bg-gradient-to-b from-amber-300 via-amber-500 to-amber-600" />
       <span className="min-w-0">{children}</span>
     </h3>
   );
@@ -217,9 +217,9 @@ const DEFAULT_QUICK_CHIPS: QuickChip[] = [
 const BotAvatar = ({ size = 28 }: { size?: number }) => (
   <div
     style={{ width: size, height: size }}
-    className="shrink-0 rounded-[11px] bg-gradient-to-br from-amber-300/80 via-violet-500 to-indigo-600 p-[1.5px] shadow-[0_6px_16px_-4px_rgba(99,102,241,0.55)]"
+    className="shrink-0 rounded-[11px] bg-gradient-to-br from-amber-300/80 via-amber-500 to-amber-600 p-[1.5px] shadow-[0_6px_16px_-4px_rgba(15,27,61,0.55)]"
   >
-    <div className="flex h-full w-full items-center justify-center rounded-[9.5px] bg-[#0f1030] text-violet-200">
+    <div className="flex h-full w-full items-center justify-center rounded-[9.5px] bg-[#0f1b3d] text-amber-200">
       <Brain size={Math.round(size * 0.5)} strokeWidth={2} />
     </div>
   </div>
@@ -233,16 +233,16 @@ const BADGE_TONES: Record<string, string> = {
   yellow: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/20',
   red: 'bg-rose-50 text-rose-700 ring-rose-600/15 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/20',
   blue: 'bg-sky-50 text-sky-700 ring-sky-600/15 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-400/20',
-  violet: 'bg-violet-50 text-violet-700 ring-violet-600/15 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-400/20',
+  violet: 'bg-amber-50 text-amber-700 ring-amber-600/15 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/20',
 };
 const badgeTone = (color?: string) => BADGE_TONES[color ?? ''] ?? 'bg-slate-100 text-slate-600 ring-slate-500/15 dark:bg-white/10 dark:text-slate-300 dark:ring-white/10';
 
 const CARD_TILES: Record<string, string> = {
   cs: 'from-emerald-500 to-teal-600 shadow-emerald-500/30',
-  course: 'from-sky-500 to-indigo-600 shadow-indigo-500/30',
+  course: 'from-sky-500 to-amber-600 shadow-amber-500/30',
   eproduct: 'from-amber-400 to-orange-500 shadow-amber-500/30',
-  ticket: 'from-violet-500 to-indigo-600 shadow-violet-500/30',
-  event: 'from-indigo-500 to-violet-600 shadow-indigo-500/30',
+  ticket: 'from-amber-500 to-amber-600 shadow-amber-500/30',
+  event: 'from-amber-500 to-amber-600 shadow-amber-500/30',
 };
 
 // ──────────────────────────────────────────────
@@ -271,7 +271,7 @@ const CatalogCard = ({ card }: { card: RichCard }) => {
   return (
     <Link
       href={card.link!}
-      className="group/cat relative flex w-full gap-3 overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_28px_-18px_rgba(15,23,42,0.35)] transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-300/80 hover:shadow-[0_16px_36px_-18px_rgba(99,102,241,0.55)] dark:border-white/[0.08] dark:bg-white/[0.05] dark:shadow-[0_12px_32px_-20px_rgba(0,0,0,0.9)] dark:hover:border-violet-400/35"
+      className="group/cat relative flex w-full gap-3 overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_10px_28px_-18px_rgba(15,23,42,0.35)] transition-all duration-300 hover:-translate-y-0.5 hover:border-amber-300/80 hover:shadow-[0_16px_36px_-18px_rgba(15,27,61,0.55)] dark:border-white/[0.08] dark:bg-white/[0.05] dark:shadow-[0_12px_32px_-20px_rgba(0,0,0,0.9)] dark:hover:border-amber-400/35"
     >
       {/* garis aksen emas di tepi atas */}
       <span aria-hidden className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-amber-400/70 to-transparent opacity-70 transition-opacity group-hover/cat:opacity-100 dark:via-amber-300/50" />
@@ -279,7 +279,6 @@ const CatalogCard = ({ card }: { card: RichCard }) => {
       {/* Sampul */}
       <div className="relative h-[88px] w-[88px] shrink-0 overflow-hidden rounded-xl ring-1 ring-black/5 dark:ring-white/10">
         {showImage ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={card.image}
             alt={card.title}
@@ -299,7 +298,7 @@ const CatalogCard = ({ card }: { card: RichCard }) => {
       {/* Isi */}
       <div className="flex min-w-0 flex-1 flex-col py-0.5">
         <div className="flex items-start justify-between gap-2">
-          <span className="mt-0.5 inline-flex min-w-0 items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-[0.14em] text-violet-600 dark:text-violet-300">
+          <span className="mt-0.5 inline-flex min-w-0 items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-[0.14em] text-amber-600 dark:text-amber-300">
             <span className="h-1 w-1 shrink-0 rounded-full bg-amber-400" />
             <span className="truncate">{meta.label}</span>
           </span>
@@ -316,7 +315,7 @@ const CatalogCard = ({ card }: { card: RichCard }) => {
           <p className="min-w-0 truncate text-[11px] text-slate-500 dark:text-slate-400">
             {[category, card.detail].filter(Boolean).join(' · ')}
           </p>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-700 ring-1 ring-inset ring-violet-600/10 transition-colors group-hover/cat:bg-violet-600 group-hover/cat:text-white dark:bg-violet-500/15 dark:text-violet-200 dark:ring-violet-400/20 dark:group-hover/cat:bg-violet-500">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/10 transition-colors group-hover/cat:bg-amber-600 group-hover/cat:text-white dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-400/20 dark:group-hover/cat:bg-amber-500">
             {meta.cta}
             <ArrowRight size={12} className="transition-transform group-hover/cat:translate-x-0.5" />
           </span>
@@ -353,7 +352,7 @@ const RichCardComponent = ({ card, csUrl }: { card: RichCard; csUrl: string }) =
       className={`group/card mt-2.5 rounded-2xl border p-3 transition-all duration-300 ${
         isCsCard
           ? 'border-emerald-500/25 bg-gradient-to-br from-emerald-50 via-white to-white dark:border-emerald-400/20 dark:from-emerald-500/10 dark:via-transparent dark:to-transparent'
-          : 'border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-violet-300 hover:shadow-[0_8px_24px_-12px_rgba(99,102,241,0.35)] dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-violet-400/40'
+          : 'border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-amber-300 hover:shadow-[0_8px_24px_-12px_rgba(15,27,61,0.35)] dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-amber-400/40'
       }`}
     >
       <div className="flex items-start gap-3">
@@ -379,7 +378,7 @@ const RichCardComponent = ({ card, csUrl }: { card: RichCard; csUrl: string }) =
         </div>
 
         {card.link && !isCsCard && (
-          <ArrowRight size={15} className="mt-1 shrink-0 text-violet-500 opacity-50 transition-all group-hover/card:translate-x-0.5 group-hover/card:opacity-100 dark:text-violet-300" />
+          <ArrowRight size={15} className="mt-1 shrink-0 text-amber-500 opacity-50 transition-all group-hover/card:translate-x-0.5 group-hover/card:opacity-100 dark:text-amber-300" />
         )}
       </div>
 
@@ -447,7 +446,7 @@ const TypingIndicator = ({ name }: { name: string }) => (
         {[0, 0.16, 0.32].map((delay, i) => (
           <motion.span
             key={i}
-            className="h-1.5 w-1.5 rounded-full bg-gradient-to-b from-violet-500 to-indigo-500"
+            className="h-1.5 w-1.5 rounded-full bg-gradient-to-b from-amber-500 to-amber-500"
             animate={{ y: [0, -4, 0], opacity: [0.45, 1, 0.45] }}
             transition={{ duration: 0.8, repeat: Infinity, delay, ease: 'easeInOut' }}
           />
@@ -1037,9 +1036,9 @@ export default function AmaniaEventChatbot() {
         return next;
       });
 
-    } catch (err: any) {
+    } catch (err) {
       // User menekan Stop: simpan jawaban parsial (bukan error), dan tetap bisa diberi 👍/👎
-      if (err?.name === 'AbortError') {
+      if ((err as Error)?.name === 'AbortError') {
         const { cleanText, cards } = parseRichCards(fullText);
         const partial = cleanText || fullText.replace(/\[CARD:[\s\S]*$/, '').trim();
         updateMessages(prev => {
@@ -1059,13 +1058,13 @@ export default function AmaniaEventChatbot() {
 
       // Pesan untuk pengunjung: bedakan internet pengguna yang putus dari layanan yang tidak dapat dihubungi,
       // tanpa detail teknis (alamat/port server tidak relevan bagi pengguna).
-      const isNetworkError = err instanceof TypeError || /fetch|network/i.test(err?.message ?? '');
+      const isNetworkError = err instanceof TypeError || /fetch|network/i.test((err as Error)?.message ?? '');
       const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
       const errMsg = isOffline
         ? '📡 Koneksi internet Anda sepertinya terputus. Periksa jaringan Anda, lalu kirim ulang pesan. Riwayat percakapan tetap tersimpan.'
         : isNetworkError
           ? 'Maaf, asisten sedang tidak dapat dihubungi. Silakan coba lagi beberapa saat lagi atau hubungi Customer Service bila mendesak.'
-          : `Maaf, terjadi kendala koneksi: ${err?.message ?? 'Kesalahan tidak diketahui'}. Silakan coba kembali atau hubungi Customer Service.`;
+          : `Maaf, terjadi kendala koneksi: ${(err as Error)?.message ?? 'Kesalahan tidak diketahui'}. Silakan coba kembali atau hubungi Customer Service.`;
 
       updateMessages(prev => {
         const next = [...prev];
@@ -1179,7 +1178,7 @@ export default function AmaniaEventChatbot() {
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.6, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 300, damping: 24 }}
-            className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[90] flex select-none items-center gap-3 sm:bottom-6 sm:right-6 md:bottom-8 md:right-8"
+            className="amania-fab pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[90] flex select-none items-center gap-3 sm:bottom-6 sm:right-6 md:bottom-8 md:right-8"
           >
             {/* Kapsul sapaan (disembunyikan di layar sempit agar tidak menutupi konten) */}
             <AnimatePresence>
@@ -1193,7 +1192,7 @@ export default function AmaniaEventChatbot() {
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setIsOpen(true); }}
-                  className="pointer-events-auto relative hidden max-w-[270px] cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-[#0d0e2a]/95 py-2.5 pl-3.5 pr-2.5 shadow-[0_20px_44px_-16px_rgba(13,14,42,0.8)] backdrop-blur-xl transition-colors hover:border-amber-300/40 sm:flex"
+                  className="pointer-events-auto relative hidden max-w-[270px] cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-[#0c1530]/95 py-2.5 pl-3.5 pr-2.5 shadow-[0_20px_44px_-16px_rgba(13,14,42,0.8)] backdrop-blur-xl transition-colors hover:border-amber-300/40 sm:flex"
                 >
                   <span className="relative flex h-2.5 w-2.5 shrink-0">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
@@ -1212,25 +1211,25 @@ export default function AmaniaEventChatbot() {
                   >
                     <X size={12} />
                   </button>
-                  <span className="pointer-events-none absolute -right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 rotate-45 border-r border-t border-white/10 bg-[#0d0e2a]" />
+                  <span className="pointer-events-none absolute -right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 rotate-45 border-r border-t border-white/10 bg-[#0c1530]" />
                 </motion.div>
               )}
             </AnimatePresence>
 
             {/* Orb */}
             <div className="pointer-events-auto relative">
-              <span className="pointer-events-none absolute -inset-1.5 rounded-full bg-gradient-to-tr from-indigo-500 via-violet-500 to-amber-300 opacity-40 blur-xl" />
+              <span className="pointer-events-none absolute -inset-1.5 rounded-full bg-gradient-to-tr from-amber-500 via-amber-500 to-amber-300 opacity-40 blur-xl" />
               <button
                 onClick={() => setIsOpen(true)}
                 id="amania-chatbot-fab"
                 aria-label={`Buka ${config.bot_name}`}
-                className="group relative flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-700 text-white shadow-[0_18px_40px_-12px_rgba(79,70,229,0.75)] ring-1 ring-amber-300/50 transition-transform duration-300 hover:scale-105 active:scale-95 sm:h-[60px] sm:w-[60px]"
+                className="group relative flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#0f1b3d] via-[#16254f] to-[#1e2f63] text-white shadow-[0_18px_40px_-12px_rgba(15,27,61,0.75)] ring-1 ring-amber-300/50 transition-transform duration-300 hover:scale-105 active:scale-95 sm:h-[60px] sm:w-[60px]"
               >
                 <span className="pointer-events-none absolute inset-0 rounded-full bg-gradient-to-b from-white/25 via-transparent to-transparent" />
                 <Brain size={26} strokeWidth={1.9} className="relative drop-shadow" />
                 <Sparkles size={12} className="absolute right-3 top-3 text-amber-200" />
               </button>
-              <span className="pointer-events-none absolute right-0 top-0 h-3.5 w-3.5 rounded-full bg-emerald-400 ring-2 ring-white dark:ring-[#0b0c1d]" />
+              <span className="pointer-events-none absolute right-0 top-0 h-3.5 w-3.5 rounded-full bg-emerald-400 ring-2 ring-white dark:ring-[#0a1124]" />
             </div>
           </motion.div>
         )}
@@ -1258,12 +1257,12 @@ export default function AmaniaEventChatbot() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 28, scale: 0.98 }}
             transition={{ type: 'spring', damping: 28, stiffness: 260 }}
-            className={`fixed z-[100] flex flex-col overflow-hidden border border-slate-200/70 bg-white shadow-[0_44px_110px_-34px_rgba(15,23,42,0.65),0_0_0_1px_rgba(251,191,36,0.08)] dark:border-white/10 dark:bg-[#0b0c1d] ${windowLayout}`}
+            className={`fixed z-[100] flex flex-col overflow-hidden border border-slate-200/70 bg-white shadow-[0_44px_110px_-34px_rgba(15,23,42,0.65),0_0_0_1px_rgba(251,191,36,0.08)] dark:border-white/10 dark:bg-[#0a1124] ${windowLayout}`}
           >
             {/* ───────── HEADER ───────── */}
-            <header className={`relative shrink-0 overflow-hidden bg-gradient-to-br from-[#0d0e2a] via-[#17154a] to-[#0f1237] px-4 text-white sm:px-5 ${compact ? 'py-2' : 'pb-3.5 pt-4'}`}>
+            <header className={`relative shrink-0 overflow-hidden bg-gradient-to-br from-[#0c1530] via-[#17154a] to-[#0f1237] px-4 text-white sm:px-5 ${compact ? 'py-2' : 'pb-3.5 pt-4'}`}>
               <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.07)_1px,transparent_1px)] [background-size:14px_14px] [mask-image:linear-gradient(to_bottom,#000,transparent_85%)]" />
-              <div className="pointer-events-none absolute -right-16 -top-20 h-52 w-52 rounded-full bg-violet-500/25 blur-3xl" />
+              <div className="pointer-events-none absolute -right-16 -top-20 h-52 w-52 rounded-full bg-amber-500/25 blur-3xl" />
               <div className="pointer-events-none absolute -bottom-16 -left-10 h-40 w-40 rounded-full bg-amber-300/10 blur-3xl" />
 
               <div className="relative flex items-center justify-between gap-3">
@@ -1320,7 +1319,7 @@ export default function AmaniaEventChatbot() {
             </header>
 
             {/* ───────── PESAN ───────── */}
-            <div className="relative min-h-0 flex-1 bg-[#f7f7fb] dark:bg-[#0b0c1d]">
+            <div className="relative min-h-0 flex-1 bg-[#f7f7fb] dark:bg-[#0a1124]">
               {/* pendar halus di bawah header */}
               <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-[radial-gradient(ellipse_at_top,rgba(124,58,237,0.08),transparent_70%)] dark:bg-[radial-gradient(ellipse_at_top,rgba(124,58,237,0.16),transparent_70%)]" />
               <div
@@ -1344,7 +1343,7 @@ export default function AmaniaEventChatbot() {
                   if (isUser) {
                     return (
                       <div key={idx} className="flex flex-col items-end gap-1">
-                        <div className="max-w-[85%] rounded-[20px] rounded-tr-md bg-gradient-to-br from-[#4f46e5] via-[#6d28d9] to-[#7e22ce] px-4 py-2.5 text-white shadow-[0_14px_30px_-16px_rgba(91,33,182,0.95)] ring-1 ring-inset ring-white/10">
+                        <div className="max-w-[85%] rounded-[20px] rounded-tr-md bg-gradient-to-br from-[#0f1b3d] via-[#16254f] to-[#1e2f63] px-4 py-2.5 text-white shadow-[0_14px_30px_-16px_rgba(15,27,61,0.95)] ring-1 ring-inset ring-white/10">
                           <p className="whitespace-pre-wrap break-words text-[13.5px] leading-[1.6]">{msg.content}</p>
                         </div>
                         {msg.timestamp && <span className="px-1 text-[10.5px] text-slate-400 dark:text-slate-500">{fmtTime(msg.timestamp)}</span>}
@@ -1435,7 +1434,7 @@ export default function AmaniaEventChatbot() {
               </div>
 
               {/* Tepi bawah area pesan memudar halus, agar teks tidak tampak "terpotong" oleh panel di bawahnya */}
-              <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-[#f7f7fb] to-transparent dark:from-[#0b0c1d]" />
+              <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-[#f7f7fb] to-transparent dark:from-[#0a1124]" />
 
               <AnimatePresence>
                 {showScrollDown && (
@@ -1455,7 +1454,7 @@ export default function AmaniaEventChatbot() {
 
             {/* ───────── PERTANYAAN CEPAT ───────── */}
             {showChips && (
-              <div className="shrink-0 border-t border-slate-200/70 bg-white px-4 pb-0.5 pt-2.5 dark:border-white/[0.06] dark:bg-[#0d0e22] sm:px-5">
+              <div className="shrink-0 border-t border-slate-200/70 bg-white px-4 pb-0.5 pt-2.5 dark:border-white/[0.06] dark:bg-[#0b1328] sm:px-5">
                 {!compact && (
                   <p className="mb-2 flex items-center gap-1.5 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
                     <Sparkles size={10} className="text-amber-500 dark:text-amber-300" /> Mulai dengan pertanyaan populer
@@ -1474,7 +1473,7 @@ export default function AmaniaEventChatbot() {
                       key={idx}
                       onClick={() => handleSend(chip.query)}
                       title={chip.query}
-                      className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200/90 bg-white pl-1.5 pr-3.5 text-[12.5px] font-medium text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all hover:-translate-y-px hover:border-violet-300 hover:text-violet-700 hover:shadow-[0_8px_20px_-12px_rgba(99,102,241,0.5)] active:translate-y-0 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-slate-200 dark:hover:border-violet-400/40 dark:hover:text-violet-200"
+                      className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200/90 bg-white pl-1.5 pr-3.5 text-[12.5px] font-medium text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all hover:-translate-y-px hover:border-amber-300 hover:text-amber-700 hover:shadow-[0_8px_20px_-12px_rgba(15,27,61,0.5)] active:translate-y-0 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-slate-200 dark:hover:border-amber-400/40 dark:hover:text-amber-200"
                     >
                       <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-50 text-[13px] ring-1 ring-slate-200/70 dark:bg-white/[0.06] dark:ring-white/10">
                         {chip.icon}
@@ -1487,8 +1486,8 @@ export default function AmaniaEventChatbot() {
             )}
 
             {/* ───────── INPUT ───────── */}
-            <footer className={`shrink-0 bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 dark:bg-[#0d0e22] sm:px-5 sm:pb-3.5 ${showChips ? '' : 'border-t border-slate-200/70 dark:border-white/[0.06]'}`}>
-              <div className="flex items-end gap-1.5 rounded-[22px] border border-slate-200 bg-slate-50/80 p-1.5 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] transition-all focus-within:border-violet-400/70 focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(139,92,246,0.10)] dark:border-white/10 dark:bg-white/[0.04] dark:focus-within:border-violet-400/50 dark:focus-within:bg-white/[0.06]">
+            <footer className={`shrink-0 bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 dark:bg-[#0b1328] sm:px-5 sm:pb-3.5 ${showChips ? '' : 'border-t border-slate-200/70 dark:border-white/[0.06]'}`}>
+              <div className="flex items-end gap-1.5 rounded-[22px] border border-slate-200 bg-slate-50/80 p-1.5 shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] transition-all focus-within:border-amber-400/70 focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(139,92,246,0.10)] dark:border-white/10 dark:bg-white/[0.04] dark:focus-within:border-amber-400/50 dark:focus-within:bg-white/[0.06]">
                 <div className="min-w-0 flex-1">
                   <textarea
                     ref={inputRef}
@@ -1533,7 +1532,7 @@ export default function AmaniaEventChatbot() {
                     aria-label="Kirim pesan"
                     className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[16px] transition-all ${
                       input.trim()
-                        ? 'bg-gradient-to-br from-[#4f46e5] via-[#6d28d9] to-[#7e22ce] text-white shadow-[0_12px_26px_-10px_rgba(91,33,182,0.95)] ring-1 ring-inset ring-white/15 hover:scale-105 active:scale-95'
+                        ? 'bg-gradient-to-br from-[#0f1b3d] via-[#16254f] to-[#1e2f63] text-white shadow-[0_12px_26px_-10px_rgba(15,27,61,0.95)] ring-1 ring-inset ring-white/15 hover:scale-105 active:scale-95'
                         : 'cursor-not-allowed bg-slate-200/80 text-slate-400 dark:bg-white/10 dark:text-slate-500'
                     }`}
                   >

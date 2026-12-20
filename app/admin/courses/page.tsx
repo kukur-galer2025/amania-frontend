@@ -3,9 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Plus, Search, Edit, Trash2, Image as ImageIcon,
-  GraduationCap, CheckCircle2, XCircle, Loader2, PackageSearch,
-  Eye, EyeOff, Tag, User, AlertTriangle, AlertCircle, ArrowUpRight, BookOpen, Video, Clock
+  Plus, Search, Edit, Trash2, Image as ImageIcon, GraduationCap, CheckCircle2, XCircle, Loader2, PackageSearch, Eye, EyeOff, Tag, User, AlertTriangle, ArrowUpRight, BookOpen, Video
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { apiFetch } from '@/app/utils/api';
@@ -187,10 +185,10 @@ export default function AdminCoursesPage() {
       {/* HEADER */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-600 rounded-md text-[10px] font-black uppercase tracking-widest mb-3">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-600 rounded-md text-[10px] font-bold uppercase tracking-widest mb-3">
             <GraduationCap size={12} /> Kursus Online
           </div>
-          <h1 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight">Kelola Kursus</h1>
+          <h1 className="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">Kelola Kursus</h1>
           <p className="text-sm text-slate-500 mt-1">Manajemen kursus video online Amania dengan materi YouTube embed.</p>
         </div>
         <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto mt-4 md:mt-0">
@@ -208,25 +206,25 @@ export default function AdminCoursesPage() {
       </div>
 
       {/* TABLE */}
-      <div className="bg-white border border-slate-200 rounded-[1.5rem] shadow-sm overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm whitespace-nowrap">
             <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500">
               <tr>
-                <th className="px-6 py-5 font-black uppercase tracking-widest text-[10px]">Info Kursus</th>
-                <th className="px-6 py-5 font-black uppercase tracking-widest text-[10px]">Kategori</th>
-                <th className="px-6 py-5 font-black uppercase tracking-widest text-[10px]">Level</th>
-                <th className="px-6 py-5 font-black uppercase tracking-widest text-[10px]">Harga</th>
-                <th className="px-6 py-5 font-black uppercase tracking-widest text-[10px]">Materi</th>
-                <th className="px-6 py-5 font-black uppercase tracking-widest text-[10px]">Status</th>
-                <th className="px-6 py-5 font-black uppercase tracking-widest text-[10px] text-right">Aksi</th>
+                <th className="px-6 py-5 font-bold uppercase tracking-widest text-[10px]">Info Kursus</th>
+                <th className="px-6 py-5 font-bold uppercase tracking-widest text-[10px]">Kategori</th>
+                <th className="px-6 py-5 font-bold uppercase tracking-widest text-[10px]">Level</th>
+                <th className="px-6 py-5 font-bold uppercase tracking-widest text-[10px]">Harga</th>
+                <th className="px-6 py-5 font-bold uppercase tracking-widest text-[10px]">Materi</th>
+                <th className="px-6 py-5 font-bold uppercase tracking-widest text-[10px]">Status</th>
+                <th className="px-6 py-5 font-bold uppercase tracking-widest text-[10px] text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr><td colSpan={7} className="px-6 py-16 text-center text-slate-400"><Loader2 size={32} className="animate-spin mx-auto mb-3 text-emerald-500" /><span className="font-bold">Memuat kursus...</span></td></tr>
               ) : filteredCourses.length === 0 ? (
-                <tr><td colSpan={7} className="px-6 py-16 text-center text-slate-500"><PackageSearch size={48} className="mx-auto mb-4 text-slate-300" /><p className="font-bold text-slate-700 text-base">Belum Ada Kursus</p><p className="text-xs">Klik "Tambah Kursus" untuk mulai membuat kursus pertama.</p></td></tr>
+                <tr><td colSpan={7} className="px-6 py-16 text-center text-slate-500"><PackageSearch size={48} className="mx-auto mb-4 text-slate-300" /><p className="font-bold text-slate-700 text-base">Belum Ada Kursus</p><p className="text-xs">Klik &quot;Tambah Kursus&quot; untuk mulai membuat kursus pertama.</p></td></tr>
               ) : (
                 filteredCourses.map((course) => {
                   const levelBadge = getLevelBadge(course.level);
@@ -254,7 +252,7 @@ export default function AdminCoursesPage() {
                         </span>
                       </td>
                       <td className="px-6 py-4">
-                        <span className={`font-black px-3 py-1.5 rounded-lg border ${course.price === 0 ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-slate-100 text-slate-700 border-slate-200'}`}>
+                        <span className={`font-bold px-3 py-1.5 rounded-lg border ${course.price === 0 ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-slate-100 text-slate-700 border-slate-200'}`}>
                           {formatRupiah(course.price)}
                         </span>
                       </td>
@@ -297,13 +295,13 @@ export default function AdminCoursesPage() {
         {isModalOpen && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={closeModal} className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" />
-            <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-4xl bg-[#f8fafc] rounded-[2rem] shadow-[0_20px_60px_rgba(0,0,0,0.3)] overflow-hidden flex flex-col max-h-[95vh] md:max-h-[90vh]">
+            <motion.div initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }} className="relative w-full max-w-4xl bg-[#f8fafc] rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.3)] overflow-hidden flex flex-col max-h-[95vh] md:max-h-[90vh]">
 
               <div className="px-8 py-5 border-b border-slate-200 flex items-center justify-between shrink-0 bg-white">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center"><GraduationCap size={20} /></div>
                   <div>
-                    <h2 className="text-xl font-black text-slate-900 leading-none">Buat Kursus Baru</h2>
+                    <h2 className="text-xl font-bold text-slate-900 leading-none">Buat Kursus Baru</h2>
                     <p className="text-xs font-bold text-slate-400 mt-1 uppercase tracking-widest">Langkah 1: Informasi Dasar Kursus</p>
                   </div>
                 </div>
@@ -314,24 +312,24 @@ export default function AdminCoursesPage() {
                 <form id="courseForm" onSubmit={handleSubmit} className="flex flex-col lg:flex-row gap-6 md:gap-8">
 
                   <div className="flex-1 space-y-6">
-                    <div className="bg-white p-6 rounded-[1.5rem] border border-slate-200 shadow-sm space-y-5">
-                      <h3 className="text-sm font-black text-slate-900 border-b border-slate-100 pb-3 mb-2 flex items-center gap-2"><GraduationCap size={16} className="text-emerald-500" /> Informasi Utama</h3>
+                    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+                      <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 mb-2 flex items-center gap-2"><GraduationCap size={16} className="text-emerald-500" /> Informasi Utama</h3>
 
                       <div>
-                        <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Judul Kursus <span className="text-rose-500">*</span></label>
+                        <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Judul Kursus <span className="text-rose-500">*</span></label>
                         <input type="text" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Cth: Belajar React.js dari Nol sampai Pro" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-inner" />
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                         <div>
-                          <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Kategori <span className="text-rose-500">*</span></label>
+                          <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Kategori <span className="text-rose-500">*</span></label>
                           <select required value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all cursor-pointer shadow-inner appearance-none">
                             <option value="" disabled>-- Pilih --</option>
                             {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                           </select>
                         </div>
                         <div>
-                          <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Level <span className="text-rose-500">*</span></label>
+                          <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Level <span className="text-rose-500">*</span></label>
                           <select value={level} onChange={(e) => setLevel(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all cursor-pointer shadow-inner appearance-none">
                             <option value="beginner">Pemula</option>
                             <option value="intermediate">Menengah</option>
@@ -339,7 +337,7 @@ export default function AdminCoursesPage() {
                           </select>
                         </div>
                         <div>
-                          <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Harga (Rp) <span className="text-rose-500">*</span></label>
+                          <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Harga (Rp) <span className="text-rose-500">*</span></label>
                           <input type="number" required min="0" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Isi 0 untuk Gratis" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all shadow-inner" />
                         </div>
                       </div>
@@ -354,7 +352,7 @@ export default function AdminCoursesPage() {
                       </AnimatePresence>
 
                       <div className="pt-2">
-                        <label className="block text-[11px] font-black text-slate-500 mb-2 uppercase tracking-widest">Deskripsi Kursus <span className="text-rose-500">*</span></label>
+                        <label className="block text-[11px] font-bold text-slate-500 mb-2 uppercase tracking-widest">Deskripsi Kursus <span className="text-rose-500">*</span></label>
                         <div className="bg-white rounded-xl overflow-hidden border border-slate-200 focus-within:ring-2 focus-within:ring-emerald-500/20 focus-within:border-emerald-500 shadow-sm transition-all">
                           <ReactQuill theme="snow" value={description} onChange={setDescription} modules={quillModules} placeholder="Jelaskan apa yang akan dipelajari siswa dalam kursus ini..." className="min-h-[200px]" />
                         </div>
@@ -363,12 +361,12 @@ export default function AdminCoursesPage() {
                   </div>
 
                   <div className="w-full lg:w-80 shrink-0 space-y-6">
-                    <div className="bg-white p-6 rounded-[1.5rem] border border-slate-200 shadow-sm space-y-5">
-                      <h3 className="text-sm font-black text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2"><ImageIcon size={16} className="text-emerald-500" /> Thumbnail Kursus</h3>
+                    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+                      <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2"><ImageIcon size={16} className="text-emerald-500" /> Thumbnail Kursus</h3>
 
                       <div>
                         <div className="flex justify-between items-end mb-2">
-                          <label className="text-[11px] font-black text-slate-500 uppercase tracking-widest">Cover Image</label>
+                          <label className="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Cover Image</label>
                           <span className="text-[9px] font-bold bg-slate-100 text-slate-500 px-2 py-0.5 rounded-md">Maks 10MB</span>
                         </div>
                         <div className="relative border-2 border-dashed border-slate-200 hover:border-emerald-400 bg-slate-50 rounded-2xl p-4 text-center transition-colors group">
@@ -397,9 +395,9 @@ export default function AdminCoursesPage() {
                 </form>
               </div>
 
-              <div className="px-8 py-5 border-t border-slate-200 bg-slate-50 flex justify-end gap-3 shrink-0 rounded-b-[2rem]">
+              <div className="px-8 py-5 border-t border-slate-200 bg-slate-50 flex justify-end gap-3 shrink-0 rounded-b-2xl">
                 <button type="button" onClick={closeModal} disabled={isSubmitting} className="px-6 py-3 text-sm font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 hover:text-slate-900 rounded-xl transition-colors shadow-sm">Batalkan</button>
-                <button type="submit" form="courseForm" disabled={isSubmitting} className="flex items-center gap-2 px-8 py-3 text-sm font-black text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-all shadow-[0_4px_15px_rgba(16,185,129,0.3)] disabled:opacity-70 disabled:shadow-none active:scale-95">
+                <button type="submit" form="courseForm" disabled={isSubmitting} className="flex items-center gap-2 px-8 py-3 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-all shadow-[0_4px_15px_rgba(16,185,129,0.3)] disabled:opacity-70 disabled:shadow-none active:scale-95">
                   {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : <ArrowUpRight size={18} />}
                   {isSubmitting ? 'Memproses...' : 'Lanjut ke Kelola Materi'}
                 </button>
@@ -419,7 +417,7 @@ export default function AdminCoursesPage() {
               <div className="w-16 h-16 bg-rose-100 text-rose-500 rounded-full flex items-center justify-center mx-auto mb-4">
                 <AlertTriangle size={32} />
               </div>
-              <h2 className="text-xl font-black text-slate-900 mb-2">Hapus Kursus Permanen?</h2>
+              <h2 className="text-xl font-bold text-slate-900 mb-2">Hapus Kursus Permanen?</h2>
               <p className="text-sm text-slate-500 mb-6">
                 Apakah Anda yakin ingin menghapus kursus ini beserta <strong className="text-rose-500">SEMUA MATERI</strong> (section & lesson)? Tindakan ini tidak dapat dibatalkan.
               </p>
@@ -427,7 +425,7 @@ export default function AdminCoursesPage() {
                 <button onClick={() => setDeleteModalOpen(false)} className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition-colors">
                   Batal
                 </button>
-                <button onClick={confirmDelete} className="flex-1 py-3 bg-rose-500 hover:bg-rose-600 text-white font-bold rounded-xl transition-colors shadow-lg shadow-rose-500/30">
+                <button onClick={confirmDelete} className="flex-1 py-3 bg-rose-500 hover:bg-rose-600 text-white font-bold rounded-xl transition-colors shadow-lg shadow-slate-900/5">
                   Ya, Hapus!
                 </button>
               </div>
