@@ -1,6 +1,7 @@
 /**
- * Katalog slot iklan Amania. Setiap slot = satu posisi tetap di halaman member,
- * dengan format ukuran baku sehingga gambar iklan selalu pas.
+ * Katalog slot iklan Amania. Setiap slot = satu posisi tetap di halaman member.
+ * Bingkai iklan mengikuti bentuk gambar (lihat AdCreative), jadi gambar apa pun
+ * tampil utuh; ukuran di sini adalah ukuran yang paling pas untuk tiap format.
  * Harus sama dengan backend/app/Models/Advertisement.php (konstanta SLOTS).
  */
 
@@ -22,18 +23,18 @@ export const AD_FORMATS: Record<AdFormatKey, AdFormat> = {
     label: 'Banner lebar',
     desktop: { w: 1600, h: 400 },
     mobile: { w: 800, h: 400 },
-    note: 'Membentang selebar konten. Di ponsel memakai gambar versi ponsel bila diunggah.',
+    note: 'Gambar lebar (4:1) membentang selebar konten. Gambar yang lebih kotak (poster, 16:9) otomatis tampil sebagai kartu: gambar di kiri, judul & tombol di kanan.',
   },
   kotak: {
     key: 'kotak',
-    label: 'Kotak samping',
+    label: 'Tegak / poster',
     desktop: { w: 800, h: 1000 },
-    note: 'Tegak (4:5) di kolom samping halaman artikel.',
+    note: 'Gambar tegak: 4:5 atau poster A4 (mis. 1240×1754). Tampil utuh setinggi bentuk aslinya.',
   },
 };
 
 export type AdSlotKey =
-  | 'beranda_atas' | 'beranda_tengah'
+  | 'beranda_sorotan' | 'beranda_atas' | 'beranda_tengah'
   | 'event_daftar' | 'event_detail'
   | 'kursus_daftar' | 'kursus_detail'
   | 'eproduk_daftar'
@@ -47,10 +48,11 @@ export type AdSlot = {
   position: string;
   format: AdFormatKey;
   /** Letak pada diagram mini halaman (untuk panel admin). */
-  diagram: 'below-hero' | 'middle' | 'top-list' | 'sidebar' | 'after-content' | 'gallery';
+  diagram: 'hero-side' | 'below-hero' | 'middle' | 'top-list' | 'sidebar' | 'after-content' | 'gallery';
 };
 
 export const AD_SLOTS: AdSlot[] = [
+  { key: 'beranda_sorotan', page: 'Beranda', path: '/beranda', position: 'Sorotan di samping judul utama (paling atas). Selama aktif, menggantikan kartu event sorotan', format: 'kotak', diagram: 'hero-side' },
   { key: 'beranda_atas', page: 'Beranda', path: '/beranda', position: 'Di bawah hero, sebelum agenda event (paling terlihat)', format: 'banner', diagram: 'below-hero' },
   { key: 'beranda_tengah', page: 'Beranda', path: '/beranda', position: 'Di antara bagian event dan kursus', format: 'banner', diagram: 'middle' },
   { key: 'event_daftar', page: 'Event', path: '/events', position: 'Di sela daftar event: setelah kelompok bulan pertama (atau setelah 6 event pertama)', format: 'banner', diagram: 'top-list' },

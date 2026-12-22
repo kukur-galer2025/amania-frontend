@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle, CheckCircle2, Edit2, ExternalLink, Eye, EyeOff, Image as ImageIcon, LayoutTemplate, Loader2,
+  AlertTriangle, CheckCircle2, Edit2, ExternalLink, Eye, EyeOff, Image as ImageIcon, Info, LayoutTemplate, Loader2,
   Monitor, Plus, Smartphone, Trash2, Upload, X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -27,6 +27,7 @@ function PageDiagram({ type, className }: { type: AdSlot['diagram']; className?:
   return (
     <div className={cx('flex w-16 shrink-0 flex-col gap-[3px] rounded-md border border-slate-200 bg-white p-1.5', className)} aria-hidden>
       <div className="mb-[2px] h-[4px] rounded bg-slate-700" />
+      {type === 'hero-side' && (<><div className="flex gap-[3px]"><div className="flex flex-1 flex-col justify-center gap-[3px]"><div className={cx(line, 'w-full')} /><div className={cx(line, 'w-3/4')} /><div className={cx(line, 'w-1/2')} /></div><div className={cx(hi, 'h-7 w-5')} /></div><div className="grid grid-cols-3 gap-[2px]">{[0, 1, 2].map((i) => <div key={i} className={cx(block, 'h-3')} />)}</div></>)}
       {type === 'below-hero' && (<><div className={cx(block, 'h-5')} /><div className={cx(hi, 'h-2')} /><div className="grid grid-cols-3 gap-[2px]">{[0, 1, 2].map((i) => <div key={i} className={cx(block, 'h-3')} />)}</div></>)}
       {type === 'middle' && (<><div className={cx(block, 'h-4')} /><div className="grid grid-cols-3 gap-[2px]">{[0, 1, 2].map((i) => <div key={i} className={cx(block, 'h-3')} />)}</div><div className={cx(hi, 'h-2')} /><div className="grid grid-cols-3 gap-[2px]">{[0, 1, 2].map((i) => <div key={i} className={cx(block, 'h-2')} />)}</div></>)}
       {type === 'top-list' && (<><div className={cx(line, 'w-2/3')} /><div className="grid grid-cols-3 gap-[2px]">{[0, 1, 2].map((i) => <div key={i} className={cx(block, 'h-3')} />)}</div><div className={cx(hi, 'h-2')} /><div className="grid grid-cols-3 gap-[2px]">{[0, 1, 2].map((i) => <div key={i} className={cx(block, 'h-3')} />)}</div></>)}
@@ -43,54 +44,60 @@ function PageDiagram({ type, className }: { type: AdSlot['diagram']; className?:
 
 type Dim = { w: number; h: number };
 
-function sizeVerdict(dim: Dim | null, target: Dim) {
+type Verdict = { tone: 'ok' | 'info' | 'warn'; text: string };
+
+/**
+ * Bingkai iklan di situs mengikuti bentuk gambar, jadi gambar apa pun tampil utuh.
+ * Pemeriksaan ini menjelaskan bagaimana gambar akan tampil, dan memperingatkan resolusi kecil.
+ */
+function sizeVerdict(dim: Dim | null, target: Dim, kind: 'banner' | 'mobile' | 'kotak'): Verdict | null {
   if (!dim) return null;
   const ratio = dim.w / dim.h;
-  const want = target.w / target.h;
-  const off = Math.abs(ratio - want) / want;
-  if (off > 0.1) return { ok: false, text: `Rasio ${ratio.toFixed(2)}:1, seharusnya ${want.toFixed(2)}:1. Gambar tetap tampil utuh, tetapi dengan latar blur di sisinya.` };
-  if (dim.w < target.w * 0.75) return { ok: false, text: `Resolusi kecil (${dim.w}×${dim.h}). Disarankan minimal ${target.w}×${target.h} agar tajam.` };
-  return { ok: true, text: `Ukuran pas (${dim.w}×${dim.h}).` };
+  const r = `${dim.w}×${dim.h}`;
+  if (dim.w < target.w * 0.6) return { tone: 'warn', text: `Resolusi kecil (${r}). Gambar tetap tampil, tetapi bisa buram. Disarankan minimal ${target.w}×${target.h}.` };
+  if (kind === 'banner') {
+    return ratio >= 2.4
+      ? { tone: 'ok', text: `Pas (${r}). Tampil penuh selebar konten.` }
+      : { tone: 'info', text: `Gambar cukup kotak (${r}). Di layar lebar tampil sebagai kartu: gambar utuh di kiri, judul & tombol di kanan. Di ponsel tampil penuh. Untuk banner penuh, pakai rasio 4:1 (${target.w}×${target.h}).` };
+  }
+  if (kind === 'mobile') return { tone: 'ok', text: `Pas (${r}). Tampil penuh selebar layar ponsel.` };
+  return ratio <= 1.05
+    ? { tone: 'ok', text: `Pas (${r}). Tampil utuh sesuai bentuk aslinya.` }
+    : { tone: 'info', text: `Gambar mendatar (${r}) akan tampil pendek di kolom ini. Gambar tegak (4:5 atau poster A4) lebih menonjol.` };
 }
 
-/** Bingkai pratinjau yang meniru cara iklan dirender di situs. */
+/** Pratinjau: gambar utuh sesuai bentuk aslinya, sama seperti di situs. */
 function PreviewFrame({ src, ratio, onDim, label }: { src: string | null; ratio: Dim; onDim?: (d: Dim) => void; label: string }) {
-  const [dim, setDim] = useState<Dim | null>(null);
-  const want = ratio.w / ratio.h;
-  const fits = dim ? Math.abs(dim.w / dim.h - want) / want <= 0.1 : true;
   return (
     <div>
       <p className="mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">{label}</p>
-      <div className="relative w-full overflow-hidden rounded-xl border border-slate-200 bg-[#0f1b3d]" style={{ aspectRatio: `${ratio.w} / ${ratio.h}` }}>
-        {src ? (
-          <>
-            {!fits && <img src={src} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-2xl" />}
-            <img
-              src={src}
-              alt=""
-              onLoad={(e) => { const d = { w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight }; setDim(d); onDim?.(d); }}
-              className={cx('absolute inset-0 h-full w-full', fits ? 'object-cover' : 'object-contain')}
-            />
-          </>
-        ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-white/50">
-            <ImageIcon size={20} />
-            <span className="text-[11px] font-semibold">{ratio.w} × {ratio.h}</span>
-          </div>
-        )}
-      </div>
+      {src ? (
+        <div className="flex items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+          <img
+            src={src}
+            alt=""
+            onLoad={(e) => onDim?.({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+            className="block h-auto max-h-72 w-auto max-w-full"
+          />
+        </div>
+      ) : (
+        <div className="flex w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-slate-400" style={{ aspectRatio: `${ratio.w} / ${ratio.h}`, maxHeight: '18rem' }}>
+          <ImageIcon size={20} />
+          <span className="text-[11px] font-semibold">disarankan {ratio.w} × {ratio.h}</span>
+        </div>
+      )}
     </div>
   );
 }
 
-function ImagePicker({ label, hint, target, file, existing, onChange, onRemove }: {
-  label: string; hint: string; target: Dim; file: File | null; existing?: string | null; onChange: (f: File | null) => void; onRemove?: () => void;
+function ImagePicker({ label, hint, target, kind, file, existing, onChange, onRemove }: {
+  label: string; hint: string; target: Dim; kind: 'banner' | 'mobile' | 'kotak'; file: File | null; existing?: string | null; onChange: (f: File | null) => void; onRemove?: () => void;
 }) {
   const [dim, setDim] = useState<Dim | null>(null);
   const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   const src = preview || existing || null;
-  const verdict = src ? sizeVerdict(dim, target) : null;
+  const verdict = src ? sizeVerdict(dim, target, kind) : null;
 
   return (
     <div className="rounded-2xl border border-slate-200 p-4">
@@ -99,14 +106,14 @@ function ImagePicker({ label, hint, target, file, existing, onChange, onRemove }
           <p className="text-sm font-bold text-slate-900">{label}</p>
           <p className="text-xs text-slate-500">{hint}</p>
         </div>
-        <span className="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700">{target.w} × {target.h} px</span>
+        <span className="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700">ideal {target.w} × {target.h} px</span>
       </div>
       <div className="mt-3">
-        <PreviewFrame key={src || 'empty'} src={src} ratio={target} onDim={setDim} label="Pratinjau" />
+        <PreviewFrame key={src || 'empty'} src={src} ratio={target} onDim={setDim} label="Pratinjau (tampil utuh, tidak dipotong)" />
       </div>
       {verdict && (
-        <p className={cx('mt-2 flex items-start gap-1.5 text-xs font-medium', verdict.ok ? 'text-emerald-600' : 'text-amber-600')}>
-          {verdict.ok ? <CheckCircle2 size={14} className="mt-px shrink-0" /> : <AlertTriangle size={14} className="mt-px shrink-0" />}{verdict.text}
+        <p className={cx('mt-2 flex items-start gap-1.5 text-xs font-medium', verdict.tone === 'ok' ? 'text-emerald-600' : verdict.tone === 'info' ? 'text-indigo-600' : 'text-amber-600')}>
+          {verdict.tone === 'ok' ? <CheckCircle2 size={14} className="mt-px shrink-0" /> : verdict.tone === 'info' ? <Info size={14} className="mt-px shrink-0" /> : <AlertTriangle size={14} className="mt-px shrink-0" />}{verdict.text}
         </p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
@@ -254,6 +261,7 @@ function AdForm({ ad, initialSlot, onClose, onSaved }: { ad: Advertisement | nul
                 label={f.mobile ? 'Gambar desktop & tablet' : 'Gambar iklan'}
                 hint={ad ? 'Kosongkan untuk tetap memakai gambar sekarang.' : 'Wajib. JPG, PNG, WEBP, atau GIF · maks. 10 MB.'}
                 target={f.desktop}
+                kind={format === 'banner' ? 'banner' : 'kotak'}
                 file={image}
                 existing={ad ? mediaUrl(ad.image_path) : null}
                 onChange={setImage}
@@ -263,6 +271,7 @@ function AdForm({ ad, initialSlot, onClose, onSaved }: { ad: Advertisement | nul
                   label="Gambar ponsel (opsional)"
                   hint="Bila kosong, gambar desktop ditampilkan utuh di ponsel."
                   target={f.mobile}
+                  kind="mobile"
                   file={imageMobile}
                   existing={ad?.image_mobile_path && !removeMobile ? mediaUrl(ad.image_mobile_path) : null}
                   onChange={(file) => { setImageMobile(file); if (file) setRemoveMobile(false); }}
@@ -271,7 +280,7 @@ function AdForm({ ad, initialSlot, onClose, onSaved }: { ad: Advertisement | nul
               )}
             </div>
             <p className="mt-3 rounded-xl bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-600">
-              <b>Tips:</b> letakkan teks dan logo penting di area tengah dengan jarak ±8% dari tepi. Sudut bingkai sedikit membulat, dan label kecil “Promosi” tampil di luar gambar (tepat di atasnya), jadi seluruh area gambar bisa dipakai untuk desain Anda.
+              <b>Gambar apa pun tampil utuh:</b> bingkai iklan mengikuti bentuk gambar, jadi tidak ada bagian yang terpotong. Ukuran “ideal” hanya agar tampilannya paling rapi. Label kecil “Promosi” tampil di luar gambar (tepat di atasnya), dan judul iklan dipakai sebagai teks kartu bila gambar banner berbentuk kotak/poster.
             </p>
           </section>
 
@@ -502,7 +511,7 @@ export default function AdminAdvertisementsPage() {
                     <div className="mb-4 mt-3 flex flex-wrap gap-1.5">
                       {keys.map((k) => {
                         const s = slotByKey(k);
-                        return <span key={k} title={s?.position} className="rounded-md border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-[10.5px] font-bold text-indigo-700">{s ? `${s.page} · ${s.diagram === 'sidebar' ? 'samping' : s.diagram === 'below-hero' ? 'atas' : s.diagram === 'middle' ? 'tengah' : s.diagram === 'after-content' ? 'setelah isi' : s.diagram === 'top-list' ? 'sela daftar' : 'galeri'}` : k}</span>;
+                        return <span key={k} title={s?.position} className="rounded-md border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-[10.5px] font-bold text-indigo-700">{s ? `${s.page} · ${s.diagram === 'hero-side' ? 'sorotan' : s.diagram === 'sidebar' ? 'samping' : s.diagram === 'below-hero' ? 'atas' : s.diagram === 'middle' ? 'tengah' : s.diagram === 'after-content' ? 'setelah isi' : s.diagram === 'top-list' ? 'sela daftar' : 'galeri'}` : k}</span>;
                       })}
                     </div>
                     <div className="mt-auto flex items-center justify-between gap-2 border-t border-slate-100 pt-3">

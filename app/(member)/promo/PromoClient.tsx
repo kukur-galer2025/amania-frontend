@@ -125,9 +125,7 @@ export default function PromoClient() {
                 <div className="grid grid-cols-1 gap-8">
                   {ads.map((ad, n) => (
                     <figure key={ad.id}>
-                      <div className="relative aspect-[2/1] overflow-hidden rounded-xl bg-sunken ring-1 ring-inset ring-line sm:aspect-[4/1]">
-                        <AdCreative ad={ad} format="banner" eager={n === 0} />
-                      </div>
+                      <AdCreative ad={ad} format="banner" eager={n === 0} plain />
                       <figcaption className="mt-3 flex items-center justify-between gap-3">
                         <span className="font-serif text-lg font-semibold text-ink">{ad.title || 'Promo Amania'}</span>
                         {ad.url && <a href={ad.url} target="_blank" rel="sponsored noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-ink-2 hover:text-ink">Lihat promo<ArrowUpRight size={16} /></a>}

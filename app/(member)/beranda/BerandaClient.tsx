@@ -7,15 +7,15 @@ import {
   Newspaper, PlayCircle, ShoppingBag, Ticket, Trophy, Video,
 } from 'lucide-react';
 
-import AdSlot from '@/app/components/ads/AdSlot';
+import AdSlot, { AdRotator, useSlotAds } from '@/app/components/ads/AdSlot';
 import { apiFetch } from '@/app/utils/api';
 import { safeStorage } from '@/app/utils/safeStorage';
 import {
-  ArticleCard, Cover, CourseCard, DateBlock, EventDateArt, EventPhaseBadge, EventRow, ProductCard,
+  ARCHIVE_COVER, ArticleCard, Cover, CourseCard, DateBlock, EventDateArt, EventPhaseBadge, EventRow, ProductCard,
   type ArticleLike, type CourseLike, type EventLike, type ProductLike,
 } from '@/app/components/ui/cards';
 import { ButtonLink, Container, Eyebrow, SectionHeader, Skeleton } from '@/app/components/ui/primitives';
-import { avatarFallback, avatarUrl, eventPhase, fmtDate, fmtTime, parseDate, stripHtml } from '@/app/components/ui/format';
+import { avatarFallback, avatarUrl, cx, eventPhase, fmtDate, fmtTime, parseDate, stripHtml } from '@/app/components/ui/format';
 
 type Leader = { id: number; name: string; avatar?: string | null; registrations_count?: number; e_products_count?: number; courses_count?: number };
 
@@ -53,6 +53,8 @@ export default function BerandaClient() {
   const [products, setProducts] = useState<ProductLike[] | null>(null);
   const [leaders, setLeaders] = useState<Leader[] | null>(null);
   const [leaderScope, setLeaderScope] = useState<'month' | 'all'>('month');
+  // Sorotan hero bisa diisi poster/iklan dari admin (slot "beranda_sorotan").
+  const spotlight = useSlotAds('beranda_sorotan');
 
   useEffect(() => {
     try {
@@ -78,6 +80,7 @@ export default function BerandaClient() {
 
   const featured = events?.[0] ?? null;
   const featuredPhase = featured ? eventPhase(featured.start_time, featured.end_time) : 'past';
+  const featuredPast = featuredPhase === 'past';
   const upcomingCount = useMemo(() => (events || []).filter((e) => eventPhase(e.start_time, e.end_time) !== 'past').length, [events]);
 
   // Rak e-produk: utamakan materi webinar & variasi kategori.
@@ -134,35 +137,46 @@ export default function BerandaClient() {
 
           {/* Sorotan event */}
           <div className="lg:col-span-5">
-            {events === null ? (
+            {events === null || spotlight === null ? (
               <Skeleton className="h-[460px] w-full rounded-2xl" />
+            ) : spotlight.length > 0 ? (
+              <AdRotator ads={spotlight} format="kotak" />
             ) : featured ? (
-              <Link href={`/events/${featured.slug}`} className="group block overflow-hidden rounded-2xl bg-navy text-on-navy shadow-[0_30px_60px_-30px_rgba(15,27,61,0.6)]">
+              <Link
+                href={`/events/${featured.slug}`}
+                className={cx(
+                  'group block overflow-hidden rounded-2xl text-on-navy',
+                  featuredPast ? 'bg-zinc-700 dark:bg-zinc-800' : 'bg-navy shadow-[0_30px_60px_-30px_rgba(15,27,61,0.6)]',
+                )}
+              >
                 <Cover
                   src={featured.image}
                   title={featured.title}
                   ratio="aspect-[16/9]"
                   priority
+                  className={cx(featuredPast && ARCHIVE_COVER)}
                   imgClassName="transition-transform duration-700 group-hover:scale-[1.03]"
                   fallback={<EventDateArt date={featured.start_time} venue={featured.venue} />}
                 >
                   <EventPhaseBadge start={featured.start_time} end={featured.end_time} className="absolute left-4 top-4" />
                 </Cover>
-                <div className="bg-dots p-6 md:p-7">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-300">
-                    {featuredPhase === 'past' ? 'Sesi terakhir' : featuredPhase === 'live' ? 'Sedang berlangsung' : 'Sorotan minggu ini'}
+                <div className={cx('p-6 md:p-7', !featuredPast && 'bg-dots')}>
+                  <p className={cx('text-[11px] font-semibold uppercase tracking-[0.18em]', featuredPast ? 'text-zinc-300' : 'text-amber-300')}>
+                    {featuredPast ? 'Arsip · sesi terakhir' : featuredPhase === 'live' ? 'Sedang berlangsung' : 'Sorotan minggu ini'}
                   </p>
                   <div className="mt-3 flex gap-4">
-                    <DateBlock date={featured.start_time} tone="light" />
+                    <DateBlock date={featured.start_time} tone="light" muted={featuredPast} />
                     <div className="min-w-0">
-                      <h2 className="font-serif text-xl font-semibold leading-snug text-white line-clamp-3 md:text-[1.4rem]">{featured.title}</h2>
-                      <p className="mt-2 text-[13px] text-white/65">{fmtDate(featured.start_time, { weekday: 'long', day: 'numeric', month: 'long' })} · {fmtTime(featured.start_time)} WIB · {featured.venue || 'Online'}</p>
+                      <h2 className={cx('font-serif text-xl font-semibold leading-snug line-clamp-3 md:text-[1.4rem]', featuredPast ? 'text-white/85' : 'text-white')}>{featured.title}</h2>
+                      <p className="mt-2 text-[13px] text-white/65">{fmtDate(featured.start_time, { weekday: 'long', day: 'numeric', month: 'long', year: featuredPast ? 'numeric' : undefined })} · {fmtTime(featured.start_time)} WIB · {featured.venue || 'Online'}</p>
                     </div>
                   </div>
                   <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-5">
-                    <span className="text-sm text-white/80">{Number(featured.basic_price || 0) ? `Mulai ${Number(featured.basic_price).toLocaleString('id-ID')}` : 'Gratis untuk umum'}{Number(featured.premium_price || 0) ? ' · ada kelas Premium' : ''}</span>
-                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-300">
-                      {featuredPhase === 'past' ? 'Lihat detail' : 'Daftar'} <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" />
+                    <span className="text-sm text-white/80">
+                      {featuredPast ? 'Sudah berlangsung' : `${Number(featured.basic_price || 0) ? `Mulai ${Number(featured.basic_price).toLocaleString('id-ID')}` : 'Gratis untuk umum'}${Number(featured.premium_price || 0) ? ' · ada kelas Premium' : ''}`}
+                    </span>
+                    <span className={cx('inline-flex items-center gap-1.5 text-sm font-semibold', featuredPast ? 'text-zinc-200' : 'text-amber-300')}>
+                      {featuredPast ? 'Lihat arsip' : 'Daftar'} <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" />
                     </span>
                   </div>
                 </div>

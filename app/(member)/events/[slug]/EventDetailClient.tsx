@@ -196,7 +196,7 @@ export default function EventDetailClient({ slug }: { slug: string }) {
       <Container className="grid grid-cols-1 gap-12 pb-32 pt-10 lg:grid-cols-12 lg:gap-14 lg:pb-20 lg:pt-12">
         {/* ═══════════ KOLOM ISI ═══════════ */}
         <div className="min-w-0 lg:col-span-8">
-          <Cover src={event.image} title={event.title} ratio="aspect-video" className="rounded-2xl border border-line" priority fallback={<EventDateArt date={event.start_time} venue={event.venue} />} />
+          <Cover src={event.image} title={event.title} ratio="aspect-video" className={cx('rounded-2xl border border-line', isPast && 'grayscale')} priority fallback={<EventDateArt date={event.start_time} venue={event.venue} />} />
 
           {sections.length > 1 && (
             <nav className="mt-10 flex gap-6 overflow-x-auto border-b border-line scrollbar-hide" aria-label="Bagian halaman">

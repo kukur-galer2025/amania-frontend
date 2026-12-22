@@ -99,11 +99,12 @@ export function EventDateArt({ date, venue }: { date?: string | null; venue?: st
 }
 
 /** Blok tanggal ala kalender meja: hari (serif besar) + bulan. */
-export function DateBlock({ date, className, tone = 'default' }: { date?: string | null; className?: string; tone?: 'default' | 'light' }) {
+export function DateBlock({ date, className, tone = 'default', muted }: { date?: string | null; className?: string; tone?: 'default' | 'light'; muted?: boolean }) {
   const p = dateParts(date);
+  const light = tone === 'light';
   return (
-    <div className={cx('flex w-14 shrink-0 flex-col items-center rounded-lg border py-1.5 text-center', tone === 'light' ? 'border-white/20 bg-white/10 text-white' : 'border-line bg-surface text-ink', className)}>
-      <span className={cx('text-[10px] font-semibold uppercase tracking-[0.14em]', tone === 'light' ? 'text-amber-300' : 'text-accent-ink')}>{p.month}</span>
+    <div className={cx('flex w-14 shrink-0 flex-col items-center rounded-lg border py-1.5 text-center', light ? (muted ? 'border-white/15 bg-white/5 text-white/70' : 'border-white/20 bg-white/10 text-white') : muted ? 'border-line bg-sunken text-ink-3' : 'border-line bg-surface text-ink', className)}>
+      <span className={cx('text-[10px] font-semibold uppercase tracking-[0.14em]', light ? (muted ? 'text-white/55' : 'text-amber-300') : muted ? 'text-ink-3' : 'text-accent-ink')}>{p.month}</span>
       <span className="font-serif text-2xl font-semibold leading-none tabular-nums">{p.day}</span>
       <span className={cx('mt-0.5 text-[10px]', tone === 'light' ? 'text-white/60' : 'text-ink-3')}>{p.year}</span>
     </div>
@@ -129,11 +130,17 @@ export type EventLike = {
   organizer?: { name?: string | null } | null;
 };
 
+/**
+ * Tampilan arsip untuk event yang sudah lewat: sampul hitam-putih dan sedikit pudar.
+ * Status dihitung otomatis dari tanggal (lihat eventPhase), tanpa perlu diubah admin.
+ */
+export const ARCHIVE_COVER = 'grayscale opacity-75 transition-[filter,opacity] duration-300 group-hover:opacity-90';
+
 export function EventPhaseBadge({ start, end, className }: { start?: string | null; end?: string | null; className?: string }) {
   const phase = eventPhase(start, end);
   if (phase === 'live') return <span className={cx('inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white', className)}><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />Berlangsung</span>;
   if (phase === 'upcoming') return <span className={cx('inline-flex items-center rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-semibold text-[#0f1b3d]', className)}>Pendaftaran dibuka</span>;
-  return <span className={cx('inline-flex items-center rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur', className)}>Selesai</span>;
+  return <span className={cx('inline-flex items-center rounded-full bg-zinc-700/85 px-2.5 py-1 text-[11px] font-medium text-zinc-100 backdrop-blur', className)}>Selesai</span>;
 }
 
 /** Harga event: "Gratis" + info Premium bila ada. */
@@ -150,20 +157,21 @@ export function EventPrice({ event, className }: { event: EventLike; className?:
 }
 
 export function EventCard({ event, className, priority }: { event: EventLike; className?: string; priority?: boolean }) {
+  const past = eventPhase(event.start_time, event.end_time) === 'past';
   return (
     <Link href={`/events/${event.slug}`} className={cx('group flex flex-col', className)}>
-      <Cover src={event.image} title={event.title} label="Webinar" ratio="aspect-[16/9]" className="rounded-xl" imgClassName="transition-transform duration-500 group-hover:scale-[1.03]" priority={priority}>
+      <Cover src={event.image} title={event.title} label="Webinar" ratio="aspect-[16/9]" className={cx('rounded-xl', past && ARCHIVE_COVER)} imgClassName="transition-transform duration-500 group-hover:scale-[1.03]" priority={priority}>
         <EventPhaseBadge start={event.start_time} end={event.end_time} className="absolute right-3 top-3" />
       </Cover>
       <div className="mt-4 flex gap-4">
-        <DateBlock date={event.start_time} />
+        <DateBlock date={event.start_time} muted={past} />
         <div className="min-w-0 flex-1">
-          <h3 className="font-serif text-[1.15rem] font-semibold leading-snug text-ink line-clamp-2 text-pretty"><span className="link-underline">{event.title}</span></h3>
+          <h3 className={cx('font-serif text-[1.15rem] font-semibold leading-snug line-clamp-2 text-pretty', past ? 'text-ink-2' : 'text-ink')}><span className="link-underline">{event.title}</span></h3>
           <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-3">
             <span className="inline-flex items-center gap-1"><Clock size={13} />{fmtTime(event.start_time)} WIB</span>
             {event.venue && <span className="inline-flex min-w-0 items-center gap-1"><MapPin size={13} className="shrink-0" /><span className="truncate">{event.venue}</span></span>}
           </p>
-          <EventPrice event={event} className="mt-2" />
+          {past ? <p className="mt-2 text-[13px] text-ink-3">Arsip · sudah berlangsung</p> : <EventPrice event={event} className="mt-2" />}
         </div>
       </div>
     </Link>
@@ -175,15 +183,15 @@ export function EventRow({ event, className }: { event: EventLike; className?: s
   const phase = eventPhase(event.start_time, event.end_time);
   return (
     <Link href={`/events/${event.slug}`} className={cx('group flex items-center gap-4 py-4 md:gap-6', className)}>
-      <DateBlock date={event.start_time} />
+      <DateBlock date={event.start_time} muted={phase === 'past'} />
       <div className="min-w-0 flex-1">
-        <h3 className="font-serif text-base font-semibold leading-snug text-ink line-clamp-2 md:text-lg"><span className="link-underline">{event.title}</span></h3>
+        <h3 className={cx('font-serif text-base font-semibold leading-snug line-clamp-2 md:text-lg', phase === 'past' ? 'text-ink-2' : 'text-ink')}><span className="link-underline">{event.title}</span></h3>
         <p className="mt-1 text-[13px] text-ink-3">
           {fmtDate(event.start_time, { weekday: 'long', day: 'numeric', month: 'long' })} · {fmtTime(event.start_time)} WIB{event.venue ? ` · ${event.venue}` : ''}
         </p>
       </div>
       <div className="hidden shrink-0 text-right sm:block">
-        <EventPrice event={event} className="justify-end" />
+        {phase === 'past' ? <p className="text-sm text-ink-3">Arsip</p> : <EventPrice event={event} className="justify-end" />}
         <p className="mt-1 text-[12px] text-ink-3">{phase === 'past' ? 'Selesai' : phase === 'live' ? 'Berlangsung' : 'Akan datang'}</p>
       </div>
     </Link>

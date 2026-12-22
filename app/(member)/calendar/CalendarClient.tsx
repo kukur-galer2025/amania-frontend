@@ -180,22 +180,25 @@ export default function CalendarClient() {
                 </div>
               ) : (
                 <ul className="divide-y divide-line">
-                  {list.map((e) => (
+                  {list.map((e) => {
+                    const past = eventPhase(e.start_time, e.end_time) === 'past';
+                    return (
                     <li key={e.id}>
                       <Link href={`/events/${e.slug}`} className="group flex gap-4 py-5">
-                        <DateBlock date={e.start_time} />
+                        <DateBlock date={e.start_time} muted={past} />
                         <div className="min-w-0 flex-1">
                           <EventPhaseBadge start={e.start_time} end={e.end_time} />
-                          <h3 className="mt-2 font-serif text-[1.08rem] font-semibold leading-snug text-ink line-clamp-2"><span className="link-underline">{e.title}</span></h3>
+                          <h3 className={cx('mt-2 font-serif text-[1.08rem] font-semibold leading-snug line-clamp-2', past ? 'text-ink-2' : 'text-ink')}><span className="link-underline">{e.title}</span></h3>
                           <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-3">
                             <span className="inline-flex items-center gap-1"><Clock size={13} />{fmtTime(e.start_time)} WIB</span>
                             {e.venue && <span className="inline-flex items-center gap-1"><MapPin size={13} />{e.venue}</span>}
                           </p>
-                          <EventPrice event={e} className={cx('mt-2', eventPhase(e.start_time, e.end_time) === 'past' && 'opacity-70')} />
+                          {past ? <p className="mt-2 text-[13px] text-ink-3">Arsip · sudah berlangsung</p> : <EventPrice event={e} className="mt-2" />}
                         </div>
                       </Link>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
             </div>
