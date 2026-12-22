@@ -124,7 +124,7 @@ export default function LeaderboardClient() {
                   <li key={l.id} className={cx('flex flex-col items-center rounded-2xl border border-line px-2 pb-5 text-center sm:px-4', first ? 'bg-navy pt-8 text-white sm:pt-10' : 'bg-surface pt-6', l.id === me && 'ring-2 ring-accent')}>
                     <Trophy size={first ? 26 : 20} className={MEDAL[rank]} />
                     <img src={avatarUrl(l)} onError={avatarFallback(l.name)} alt="" className={cx('mt-3 rounded-full object-cover ring-2', first ? 'h-16 w-16 ring-amber-300 sm:h-20 sm:w-20' : 'h-12 w-12 ring-line sm:h-14 sm:w-14')} />
-                    <p className={cx('mt-3 w-full truncate font-serif font-semibold', first ? 'text-base text-white sm:text-lg' : 'text-[14px] text-ink sm:text-base')}>{l.name}</p>
+                    <p className={cx('mt-3 w-full break-words font-serif font-semibold leading-snug line-clamp-2', first ? 'text-[15px] text-white sm:text-lg' : 'text-[13px] text-ink sm:text-base')}>{l.name}</p>
                     <p className={cx('mt-1 font-serif text-2xl font-semibold tabular-nums', first ? 'text-amber-300' : 'text-ink')}>{l.score}</p>
                     <p className={cx('text-[11px] uppercase tracking-[0.14em]', first ? 'text-white/60' : 'text-ink-3')}>{unit}</p>
                     <Breakdown l={l} className={cx('mt-3 hidden justify-center sm:flex', first && '!text-white/70')} />

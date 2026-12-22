@@ -144,7 +144,7 @@ export default function ProfilClient() {
             </div>
           </Section>
 
-          <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur md:static md:mt-4 md:border-0 md:bg-transparent md:backdrop-blur-none">
+          <div data-mobile-buybar="md" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:static md:mt-4 md:border-0 md:bg-transparent md:backdrop-blur-none">
             <div className="mx-auto flex max-w-7xl items-center justify-end gap-3 px-4 py-3 md:px-0 md:py-0">
               <Link href="/support" className="mr-auto hidden text-sm text-ink-3 hover:text-ink md:block">Butuh bantuan?</Link>
               <span className="text-[13px] text-ink-3">{dirty ? 'Ada perubahan belum disimpan' : 'Semua tersimpan'}</span>

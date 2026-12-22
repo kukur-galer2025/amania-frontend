@@ -2,7 +2,7 @@
 
 import React, { useEffect } from 'react';
 import Link from 'next/link';
-import { LayoutDashboard, LogIn, LogOut, Moon, Sun, X } from 'lucide-react';
+import { LayoutDashboard, LogIn, LogOut, MessageCircle, Moon, Sun, X } from 'lucide-react';
 import { avatarFallback, avatarUrl, cx } from '@/app/components/ui/format';
 import { DRAWER_GROUPS, isActivePath } from './nav';
 import type { ShellUser } from './HeaderMenus';
@@ -86,6 +86,18 @@ export default function SiteDrawer({
               </div>
             ))}
           </nav>
+
+          <div className="px-6 pb-6">
+            <a
+              href="https://wa.me/628985477864"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-[13.5px] text-ink-2 hover:text-ink"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white"><MessageCircle size={17} /></span>
+              <span className="min-w-0"><span className="block font-semibold text-ink">Chat admin via WhatsApp</span><span className="block text-[12px] text-ink-3">Tanya pendaftaran, pembayaran, atau tiket</span></span>
+            </a>
+          </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-2 border-t border-line p-3">

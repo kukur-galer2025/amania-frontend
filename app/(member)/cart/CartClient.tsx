@@ -138,7 +138,7 @@ export default function CartClient() {
                 {items.map((c) => (
                   <li key={c.id} className="flex items-center gap-4 py-5">
                     <Checkbox checked={selected.includes(c.id)} onChange={() => toggle(c.id)} label={`Pilih ${tidyTitle(c.product.title)}`} />
-                    <Link href={`/e-products/${c.product.slug}`} className="w-16 shrink-0 sm:w-20"><ProductShelf product={c.product} ratio="aspect-square" className="rounded-lg !p-2" /></Link>
+                    <Link href={`/e-products/${c.product.slug}`} className="w-16 shrink-0 sm:w-20"><ProductShelf product={c.product} ratio="aspect-square" className="rounded-lg !p-2" compact /></Link>
                     <div className="min-w-0 flex-1">
                       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-ink">{c.product.category?.name || 'E-Produk'}</p>
                       <Link href={`/e-products/${c.product.slug}`} className="mt-0.5 block font-serif text-[1.02rem] font-semibold leading-snug text-ink line-clamp-2 hover:underline">{tidyTitle(c.product.title)}</Link>
@@ -176,7 +176,7 @@ export default function CartClient() {
       </Container>
 
       {status === 'ok' && items.length > 0 && (
-        <div data-mobile-buybar className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 backdrop-blur lg:hidden">
+        <div data-mobile-buybar="lg" className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
           <div className="flex items-center gap-4 px-4 py-3">
             <div className="min-w-0">
               <p className="text-[11px] uppercase tracking-[0.12em] text-ink-3">Total · {chosen.length} produk</p>

@@ -200,7 +200,7 @@ export default function TransactionsClient() {
                   return (
                     <li key={r.key} className="flex flex-col gap-4 py-6 sm:flex-row sm:items-start">
                       <div className="flex min-w-0 flex-1 gap-4">
-                        <Cover src={r.image} title={r.title} ratio="aspect-square" className="w-16 shrink-0 rounded-lg sm:w-20" titleSize="sm" fit={r.kind === 'eproduct' ? 'contain' : 'cover'} />
+                        <Cover src={r.image} title={r.title} ratio="aspect-square" className="w-16 shrink-0 rounded-lg sm:w-20" titleSize="xs" fit={r.kind === 'eproduct' ? 'contain' : 'cover'} />
                         <div className="min-w-0 flex-1">
                           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] font-semibold uppercase tracking-[0.12em] text-ink-3"><Icon size={13} />{KIND_META[r.kind].label}<span aria-hidden>·</span><span className="font-mono normal-case tracking-normal">{r.ref}</span></p>
                           <p className="mt-1 font-serif text-[1.05rem] font-semibold leading-snug text-ink line-clamp-2">{r.title}</p>

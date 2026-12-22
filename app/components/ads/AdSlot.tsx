@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { apiFetch } from '@/app/utils/api';
 import { cx, mediaUrl } from '@/app/components/ui/format';
@@ -126,28 +126,45 @@ function AdHeader({ count, idx, onPrev, onNext, tone }: { count: number; idx: nu
 }
 
 /**
- * Beberapa iklan bergantian di satu tempat. Semua kreatif ditumpuk di sel grid
- * yang sama, jadi tinggi area = iklan tertinggi dan halaman tidak melompat saat berganti.
+ * Beberapa iklan bergantian di satu tempat. Tinggi area mengikuti iklan yang
+ * sedang tampil (tidak ada ruang kosong bila bentuk gambarnya berbeda), dan
+ * pergantian otomatis hanya berjalan saat iklan terlihat di layar, jadi
+ * konten yang sedang dibaca tidak ikut bergeser.
  */
 export function AdRotator({ ads, format, className, tone = 'default' }: { ads: Advertisement[]; format: AdFormatKey; className?: string; tone?: 'default' | 'light' }) {
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const ref = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (ads.length < 2 || paused) return;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting && e.intersectionRatio >= 0.6), { threshold: [0, 0.6, 1] });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (ads.length < 2 || paused || !visible) return;
     const t = setInterval(() => setI((n) => (n + 1) % ads.length), 7000);
     return () => clearInterval(t);
-  }, [ads.length, paused]);
+  }, [ads.length, paused, visible]);
 
   if (!ads.length) return null;
   const idx = i % ads.length;
 
   return (
-    <aside aria-label="Promosi" className={cx('relative', className)} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
+    <aside ref={ref} aria-label="Promosi" className={cx('relative', className)} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
       <AdHeader count={ads.length} idx={idx} tone={tone} onPrev={() => setI((idx - 1 + ads.length) % ads.length)} onNext={() => setI((idx + 1) % ads.length)} />
-      <div className="grid">
+      <div className="relative">
         {ads.map((ad, n) => (
-          <div key={ad.id} inert={n !== idx} aria-hidden={n !== idx} className={cx('col-start-1 row-start-1 self-start transition-opacity duration-700', n === idx ? 'opacity-100' : 'pointer-events-none opacity-0')}>
+          <div
+            key={ad.id}
+            inert={n !== idx}
+            aria-hidden={n !== idx}
+            className={cx('transition-opacity duration-500', n === idx ? 'relative opacity-100' : 'pointer-events-none absolute inset-x-0 top-0 opacity-0')}
+          >
             <AdCreative ad={ad} format={format} eager={n === 0} />
           </div>
         ))}

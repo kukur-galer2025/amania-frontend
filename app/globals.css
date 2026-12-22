@@ -484,9 +484,23 @@ input::-webkit-credentials-auto-fill-button {
   }
 }
 
-/* Tombol mengambang (chatbot, WhatsApp) naik di atas bar beli mobile agar tidak menutupi tombol. */
+/*
+ * Bar aksi bawah di ponsel/tablet (beli, bayar, simpan) ditandai data-mobile-buybar.
+ * Nilainya = breakpoint saat bar itu disembunyikan ("lg", "md", "sm").
+ * Selama bar tampil: tombol mengambang naik di atasnya, dan footer diberi ruang
+ * agar baris terakhir halaman tidak tertutup bar.
+ */
 @media (max-width: 1023px) {
-  body:has([data-mobile-buybar]) .amania-fab { margin-bottom: 76px; }
+  body:has([data-mobile-buybar="lg"]) .amania-fab { margin-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  body:has([data-mobile-buybar="lg"]) .amn-footer { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 767px) {
+  body:has([data-mobile-buybar="md"]) .amania-fab { margin-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  body:has([data-mobile-buybar="md"]) .amn-footer { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 639px) {
+  body:has([data-mobile-buybar="sm"]) .amania-fab { margin-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  body:has([data-mobile-buybar="sm"]) .amn-footer { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
 
 /* ═══════════════════════════════════════════════════════

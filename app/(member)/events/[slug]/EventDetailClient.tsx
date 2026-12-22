@@ -256,20 +256,20 @@ export default function EventDetailClient({ slug }: { slug: string }) {
               <Eyebrow>Pilihan akses</Eyebrow>
               <h2 className="mt-4 font-serif text-2xl font-semibold text-ink md:text-3xl">Gratis atau Premium?</h2>
               <div className="mt-6 overflow-hidden rounded-2xl border border-line">
-                <table className="w-full text-left text-[14.5px]">
-                  <thead className="bg-sunken text-[12.5px] uppercase tracking-[0.1em] text-ink-3">
+                <table className="w-full text-left text-[13.5px] sm:text-[14.5px]">
+                  <thead className="bg-sunken text-[11px] uppercase tracking-[0.08em] text-ink-3 sm:text-[12.5px] sm:tracking-[0.1em]">
                     <tr>
-                      <th className="px-5 py-3.5 font-semibold">Yang Anda dapat</th>
-                      <th className="w-32 px-3 py-3.5 text-center font-semibold">Basic<br /><span className="normal-case tracking-normal text-ink">{priceLabel(event.basic_price)}</span>{Number(event.basic_price || 0) > 0 && <><br /><StrikePrice price={event.basic_price} size="xs" badge={false} className="justify-center normal-case tracking-normal" /></>}</th>
-                      <th className="w-32 bg-accent-soft px-3 py-3.5 text-center font-semibold text-accent-ink">Premium<br /><span className="normal-case tracking-normal">{rupiah(premium)}</span><br /><StrikePrice price={premium} size="xs" badge={false} className="justify-center normal-case tracking-normal" /></th>
+                      <th className="px-3 py-3.5 font-semibold sm:px-5">Yang Anda dapat</th>
+                      <th className="w-[5.5rem] px-2 py-3.5 text-center font-semibold sm:w-32 sm:px-3">Basic<br /><span className="normal-case tracking-normal text-ink">{priceLabel(event.basic_price)}</span>{Number(event.basic_price || 0) > 0 && <><br /><StrikePrice price={event.basic_price} size="xs" badge={false} className="justify-center normal-case tracking-normal" /></>}</th>
+                      <th className="w-[5.5rem] bg-accent-soft px-2 py-3.5 text-center font-semibold text-accent-ink sm:w-32 sm:px-3">Premium<br /><span className="normal-case tracking-normal">{rupiah(premium)}</span><br /><StrikePrice price={premium} size="xs" badge={false} className="justify-center normal-case tracking-normal" /></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line bg-surface">
                     {benefits.map((b) => (
                       <tr key={b.label}>
-                        <td className="px-5 py-3.5 text-ink"><span className="inline-flex items-center gap-2.5"><b.icon size={16} className="text-ink-3" />{b.label}</span></td>
-                        <td className="px-3 py-3.5 text-center">{b.basic ? <Check size={18} className="mx-auto text-emerald-600 dark:text-emerald-400" /> : <Minus size={18} className="mx-auto text-ink-3" />}</td>
-                        <td className="bg-accent-soft/50 px-3 py-3.5 text-center">{b.premium ? <Check size={18} className="mx-auto text-emerald-600 dark:text-emerald-400" /> : <Minus size={18} className="mx-auto text-ink-3" />}</td>
+                        <td className="px-3 py-3.5 text-ink sm:px-5"><span className="inline-flex items-center gap-2.5"><b.icon size={16} className="hidden shrink-0 text-ink-3 sm:block" />{b.label}</span></td>
+                        <td className="px-2 py-3.5 text-center sm:px-3">{b.basic ? <Check size={18} className="mx-auto text-emerald-600 dark:text-emerald-400" /> : <Minus size={18} className="mx-auto text-ink-3" />}</td>
+                        <td className="bg-accent-soft/50 px-2 py-3.5 text-center sm:px-3">{b.premium ? <Check size={18} className="mx-auto text-emerald-600 dark:text-emerald-400" /> : <Minus size={18} className="mx-auto text-ink-3" />}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -334,7 +334,7 @@ export default function EventDetailClient({ slug }: { slug: string }) {
 
       {/* Bar daftar (mobile) */}
       {!reg && (
-        <div data-mobile-buybar className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 backdrop-blur lg:hidden">
+        <div data-mobile-buybar="lg" className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
           <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3">
             <div className="min-w-0">
               <p className="text-[11px] uppercase tracking-[0.12em] text-ink-3">{tier === 'premium' ? 'Premium' : 'Basic'}</p>

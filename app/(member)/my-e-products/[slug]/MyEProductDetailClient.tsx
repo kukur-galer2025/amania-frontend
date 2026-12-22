@@ -84,7 +84,7 @@ export default function MyEProductDetailClient({ slug }: { slug: string }) {
         <aside className="lg:col-span-4">
           <div className="lg:sticky lg:top-[calc(var(--header-h)+1.5rem)]">
             <div className="flex gap-5 lg:block">
-              <ProductShelf product={product} className="w-28 shrink-0 rounded-2xl sm:w-40 lg:w-full" />
+              <ProductShelf product={product} className="w-28 shrink-0 rounded-2xl sm:w-40 lg:w-full" compact />
               <div className="min-w-0 lg:mt-6">
                 <Eyebrow>{product.category?.name || 'E-Produk'}</Eyebrow>
                 <h1 className="mt-3 font-serif text-2xl font-semibold leading-snug text-ink md:text-3xl">{title}</h1>

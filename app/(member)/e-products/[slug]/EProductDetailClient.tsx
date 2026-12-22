@@ -339,7 +339,7 @@ export default function EProductDetailClient() {
       )}
 
       {/* Bar beli (mobile) */}
-      <div data-mobile-buybar className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 backdrop-blur sm:hidden">
+      <div data-mobile-buybar="sm" className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
         <div className="flex items-center gap-3 px-4 py-3">
           <div className="min-w-0">
             <p className="text-[11px] uppercase tracking-[0.12em] text-ink-3">{owned ? 'Status' : 'Harga'}</p>

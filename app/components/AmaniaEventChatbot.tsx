@@ -638,6 +638,8 @@ export default function AmaniaEventChatbot() {
   // Halaman admin (/admin/...) tidak menampilkan widget chatbot publik.
   const pathname = usePathname();
   const isAdminArea = pathname === '/admin' || (pathname?.startsWith('/admin/') ?? false);
+  // Ruang belajar punya AI Mentor sendiri; halaman masuk/daftar cukup fokus ke formulir.
+  const isQuietArea = /^\/(learn|login|register|lupa-sandi|reset-sandi)(\/|$)/.test(pathname || '');
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const chatBodyRef = useRef<HTMLDivElement>(null);
@@ -1142,7 +1144,7 @@ export default function AmaniaEventChatbot() {
   // Widget disembunyikan total jika: konfigurasi belum dimuat (mencegah kedip), dinonaktifkan admin,
   // atau mode khusus member dan user belum login. (Semua hook sudah dipanggil di atas.)
   // Panel admin juga disembunyikan: widget publik menimpa konten panel dan bukan untuk pengelola.
-  if (isAdminArea || !configLoaded || !config.enabled || (!config.allow_guests && !isLoggedIn)) {
+  if (isAdminArea || isQuietArea || !configLoaded || !config.enabled || (!config.allow_guests && !isLoggedIn)) {
     return null;
   }
 
@@ -1223,7 +1225,7 @@ export default function AmaniaEventChatbot() {
                 onClick={() => setIsOpen(true)}
                 id="amania-chatbot-fab"
                 aria-label={`Buka ${config.bot_name}`}
-                className="group relative flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#0f1b3d] via-[#16254f] to-[#1e2f63] text-white shadow-[0_18px_40px_-12px_rgba(15,27,61,0.75)] ring-1 ring-amber-300/50 transition-transform duration-300 hover:scale-105 active:scale-95 sm:h-[60px] sm:w-[60px]"
+                className="group relative flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#0f1b3d] via-[#16254f] to-[#1e2f63] text-white shadow-[0_18px_40px_-12px_rgba(15,27,61,0.75)] ring-1 ring-amber-300/50 transition-transform duration-300 hover:scale-105 active:scale-95 sm:h-14 sm:w-14 md:h-[60px] md:w-[60px]"
               >
                 <span className="pointer-events-none absolute inset-0 rounded-full bg-gradient-to-b from-white/25 via-transparent to-transparent" />
                 <Brain size={26} strokeWidth={1.9} className="relative drop-shadow" />

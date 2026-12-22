@@ -26,6 +26,14 @@ function toneFor(seed: string) {
   return COVER_TONES[h % COVER_TONES.length];
 }
 
+/** Dua huruf awal judul untuk sampul mini, mis. "AI Image Studio" → "AI". */
+function monogram(title: string) {
+  const words = tidyTitle(title).replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+  if (!words.length) return 'A';
+  if (words[0].length <= 3 && words[0] === words[0].toUpperCase()) return words[0];
+  return words.slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+}
+
 /**
  * Gambar sampul. Di bawahnya selalu ada sampul tipografis (label + judul serif);
  * bila gambar kosong/gagal dimuat (BrokenImageGuard menyembunyikannya),
@@ -53,7 +61,8 @@ export function Cover({
   fit?: 'cover' | 'contain';
   className?: string;
   imgClassName?: string;
-  titleSize?: 'sm' | 'md' | 'lg';
+  /** 'xs' untuk thumbnail kecil (≤ 112px): hanya monogram, tanpa teks yang terpotong. */
+  titleSize?: 'xs' | 'sm' | 'md' | 'lg';
   children?: React.ReactNode;
   priority?: boolean;
   /** Isi pengganti sampul tipografis default. */
@@ -64,12 +73,18 @@ export function Cover({
   const size = titleSize === 'lg' ? 'text-2xl md:text-3xl' : titleSize === 'sm' ? 'text-[13px] sm:text-[15px]' : 'text-lg md:text-xl';
   return (
     <div className={cx('relative overflow-hidden', !/(^|\s)!?w-/.test(`${ratio} ${className ?? ''}`) && 'w-full', ratio, className)} style={{ backgroundColor: tone.bg }}>
+      {titleSize === 'xs' && !fallback ? (
+        <div className="bg-dots absolute inset-0 flex items-center justify-center" aria-hidden={!!url}>
+          <span className="font-serif text-lg font-semibold leading-none" style={{ color: tone.fg }}>{monogram(title || label || 'A')}</span>
+        </div>
+      ) : (
       <div className={cx('bg-dots absolute inset-0 flex flex-col justify-between', titleSize === 'sm' ? 'p-3 sm:p-5' : 'p-5')} aria-hidden={!!url}>
         {fallback ? fallback : label ? (
           <span className="truncate text-[10px] font-semibold uppercase tracking-[0.16em] sm:text-[10.5px]" style={{ color: tone.accent }}>{label}</span>
         ) : <span />}
         {!fallback && <span className={cx('font-serif font-semibold leading-snug line-clamp-3', size)} style={{ color: tone.fg }}>{tidyTitle(title)}</span>}
       </div>
+      )}
       {url && (
         <img
           src={url}
@@ -278,9 +293,13 @@ export type ProductLike = {
 };
 
 /** Sampul produk diletakkan utuh di atas "rak" (semua rasio tetap rapi). */
-export function ProductShelf({ product, className, ratio = 'aspect-square' }: { product: ProductLike; className?: string; ratio?: string }) {
+export function ProductShelf({ product, className, ratio = 'aspect-square', compact }: {
+  product: ProductLike; className?: string; ratio?: string;
+  /** Thumbnail kecil (keranjang, riwayat): sampul tanpa gambar hanya menampilkan monogram. */
+  compact?: boolean;
+}) {
   const fallback = (
-    <Cover src={null} title={product.title} label={product.category?.name || 'E-Produk'} ratio="aspect-[3/4] h-full max-w-full w-auto" titleSize="sm" className="rounded-md shadow-[0_14px_22px_-8px_rgba(15,27,61,0.45)] transition-transform duration-500 group-hover:-translate-y-1" />
+    <Cover src={null} title={product.title} label={compact ? undefined : product.category?.name || 'E-Produk'} ratio="aspect-[3/4] h-full max-w-full w-auto" titleSize={compact ? 'xs' : 'sm'} className="rounded-md shadow-[0_14px_22px_-8px_rgba(15,27,61,0.45)] transition-transform duration-500 group-hover:-translate-y-1" />
   );
   return (
     <div className={cx('relative flex items-center justify-center overflow-hidden rounded-xl bg-sunken p-4 sm:p-7', ratio, className)}>
@@ -360,7 +379,7 @@ export function ArticleCard({ article, variant = 'grid', className, priority }: 
           <h3 className="mt-1 font-serif text-[1.02rem] font-semibold leading-snug text-ink line-clamp-3"><span className="link-underline">{article.title}</span></h3>
           <ArticleMeta article={{ ...article, author: null }} className="mt-1.5" />
         </div>
-        <Cover src={article.image} title={article.title} ratio="aspect-square" className="w-20 shrink-0 rounded-lg" titleSize="sm" />
+        <Cover src={article.image} title={article.title} ratio="aspect-square" className="w-20 shrink-0 rounded-lg" titleSize="xs" />
       </Link>
     );
   }

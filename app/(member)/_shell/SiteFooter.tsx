@@ -39,7 +39,7 @@ const COLUMNS = [
 
 export default function SiteFooter() {
   return (
-    <footer className="mt-auto bg-[#0b1430] text-[#cdd3e3]">
+    <footer className="amn-footer mt-auto bg-[#0b1430] text-[#cdd3e3]">
       <Container className="py-14 md:py-20">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           <div className="lg:col-span-5">
