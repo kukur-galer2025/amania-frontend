@@ -13,6 +13,9 @@ export type ShellUser = { name?: string; avatar?: string | null; role?: string; 
 
 const iconBtn = 'relative rounded-lg p-2 text-ink-2 transition-colors hover:bg-sunken hover:text-ink';
 const panel = 'absolute right-0 top-[calc(100%+10px)] z-50 w-[min(92vw,380px)] overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_24px_60px_-20px_rgba(15,27,61,0.35)]';
+// Keranjang & notifikasi tidak menempel di tepi kanan header, jadi di HP panelnya
+// dibentangkan selebar layar agar tidak terpotong di sisi kiri.
+const wideOnPhone = 'max-sm:fixed max-sm:inset-x-3 max-sm:top-[4.5rem] max-sm:w-auto';
 const countDot = 'absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-paper px-1 text-[9.5px] font-bold leading-none';
 
 /** Kirim popup status keranjang (ditampilkan oleh layout). */
@@ -80,11 +83,11 @@ export function CartMenu({ pathname }: { pathname: string }) {
         {count > 0 && <span className={cx(countDot, 'bg-amber-500 text-[#0f1b3d]')}>{count > 9 ? '9+' : count}</span>}
       </Link>
       {open && count > 0 && (
-        <div className={panel}>
+        <div className={cx(panel, wideOnPhone)}>
           <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
             <p className="text-sm font-semibold text-ink">Keranjang <span className="text-ink-3">({count})</span></p>
           </div>
-          <ul className="max-h-[300px] divide-y divide-line overflow-y-auto custom-scrollbar">
+          <ul className="max-h-[min(300px,calc(100dvh-14rem))] divide-y divide-line overflow-y-auto custom-scrollbar">
             {items.slice(0, 4).map((it) => (
               <li key={it.id} className="flex items-center gap-3 px-5 py-3">
                 <Link href={`/e-products/${it.product.slug}`} onClick={close} className="flex min-w-0 flex-1 items-center gap-3">
@@ -153,12 +156,12 @@ export function NotificationMenu({ authed, pathname }: { authed: boolean; pathna
         {unread > 0 && <span className={cx(countDot, 'bg-rose-600 text-white')}>{unread > 9 ? '9+' : unread}</span>}
       </button>
       {open && (
-        <div className={panel}>
+        <div className={cx(panel, wideOnPhone)}>
           <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
             <p className="text-sm font-semibold text-ink">Pemberitahuan</p>
             {unread > 0 && <button type="button" onClick={markAll} className="text-[12.5px] font-semibold text-accent-ink hover:underline">Tandai semua dibaca</button>}
           </div>
-          <div className="max-h-[380px] divide-y divide-line overflow-y-auto custom-scrollbar">
+          <div className="max-h-[min(380px,calc(100dvh-12rem))] divide-y divide-line overflow-y-auto custom-scrollbar">
             {!authed ? (
               <div className="px-6 py-10 text-center">
                 <p className="font-serif text-base font-semibold text-ink">Masuk untuk melihat pemberitahuan</p>
