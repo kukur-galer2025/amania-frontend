@@ -5,7 +5,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  LayoutDashboard, Rocket, Users, FileText, LogOut, Bell, Tag, ChevronRight, Search, UserCog, Ticket, CreditCard, FileSpreadsheet, CheckCircle2, AlertCircle, Loader2, ArrowRight, Newspaper, Menu, X, ShoppingCart, Layers, Receipt, GraduationCap, MessageSquare, MonitorPlay, Globe, ListTodo, BadgePercent, Bot
+  LayoutDashboard, Rocket, Users, FileText, LogOut, Bell, Tag, ChevronRight, Search, UserCog, Ticket, CreditCard, FileSpreadsheet, CheckCircle2, AlertCircle, Loader2, ArrowRight, Newspaper, Menu, X, ShoppingCart, Layers, Receipt, GraduationCap, MessageSquare, MonitorPlay, Globe, ListTodo, BadgePercent, Bot, Sparkles
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Toaster } from 'react-hot-toast';
@@ -267,6 +267,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   <div className="space-y-0.5">
                     {adminRole === 'superadmin' && <NavItem icon={MonitorPlay} label="Kelola Iklan/Promo" href="/admin/advertisements" />}
                     {adminRole === 'superadmin' && <NavItem icon={BadgePercent} label="Kelola Voucher" href="/admin/vouchers" />}
+                    {adminRole === 'superadmin' && <NavItem icon={Sparkles} label="Rekomendasi & Bundling" href="/admin/recommendations" />}
                     {adminRole === 'superadmin' && <NavItem icon={Bot} label="AI Assistant" href="/admin/ai-assistant" />}
                     {adminRole === 'superadmin' && <NavItem icon={Tag} label="Kategori Artikel" href="/admin/article-categories" />}
                     <NavItem icon={FileText} label="Semua Artikel" href="/admin/articles" />

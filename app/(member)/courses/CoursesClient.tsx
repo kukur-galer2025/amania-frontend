@@ -10,9 +10,9 @@ import { CourseCard, type CourseLike } from '@/app/components/ui/cards';
 import {
   Button, CardGridSkeleton, Chips, Container, EmptyState, Eyebrow, PageHeader, SearchField, Stat, Tabs,
 } from '@/app/components/ui/primitives';
-import { durationLabel } from '@/app/components/ui/format';
+import { durationLabel, fuzzyScore, stripHtml } from '@/app/components/ui/format';
 
-type Course = CourseLike & { course_category_id?: number | string };
+type Course = CourseLike & { course_category_id?: number | string; popularity_score?: number };
 type Category = { id: number | string; name: string };
 type Level = 'all' | 'beginner' | 'intermediate' | 'advanced';
 
@@ -64,11 +64,14 @@ export default function CoursesClient() {
   }, [categories, courses]);
 
   const list = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return (courses || []).filter((c) =>
-      (!q || c.title.toLowerCase().includes(q) || (c.instructor?.name || '').toLowerCase().includes(q)) &&
-      (category === 'all' || String(c.course_category_id) === category) &&
-      (level === 'all' || c.level === level));
+    const q = query.trim();
+    // Tahan salah ketik; urutan: relevansi saat mencari, selain itu kursus terpopuler lebih dulu.
+    const scored = (courses || [])
+      .filter((c) => (category === 'all' || String(c.course_category_id) === category) && (level === 'all' || c.level === level))
+      .map((c) => ({ c, s: q ? fuzzyScore(q, [[c.title, 3], [c.category?.name, 2], [c.instructor?.name, 1.2], [stripHtml(c.description, 600), 0.6]]) : 0 }))
+      .filter(({ s }) => !q || s > 0);
+    scored.sort((a, b) => (q ? b.s - a.s : Number(b.c.popularity_score || 0) - Number(a.c.popularity_score || 0)));
+    return scored.map(({ c }) => c);
   }, [courses, query, category, level]);
 
   const filtered = query || category !== 'all' || level !== 'all';

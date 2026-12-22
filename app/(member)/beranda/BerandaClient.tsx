@@ -70,7 +70,7 @@ export default function BerandaClient() {
     // Tiap bagian dimuat sendiri: begitu datanya tiba, langsung tampil.
     getList<EventLike>('/events').then((d) => setEvents(sortEvents(d || [])));
     getList<ArticleLike>('/articles').then((d) => setArticles([...(d || [])].sort((a, b) => ts(b.created_at) - ts(a.created_at))));
-    getList<CourseLike & { created_at?: string }>('/courses').then((d) => setCourses([...(d || [])].sort((a, b) => ts(b.created_at) - ts(a.created_at))));
+    getList<CourseLike & { created_at?: string }>('/courses').then((d) => setCourses([...(d || [])].sort((a, b) => Number(b.popularity_score || 0) - Number(a.popularity_score || 0) || ts(b.created_at) - ts(a.created_at))));
     getList<ProductLike>('/e-products').then((d) => setProducts(d || []));
     Promise.all([getList<Leader>('/leaderboard?filter=month'), getList<Leader>('/leaderboard?filter=all')]).then(([month, all]) => {
       if (month && month.length > 0) setLeaders(month.slice(0, 5));
@@ -85,7 +85,8 @@ export default function BerandaClient() {
 
   // Rak e-produk: utamakan materi webinar & variasi kategori.
   const shelf = useMemo(() => {
-    const list = products || [];
+    // Dalam tiap kategori, yang sedang populer (skor berpeluruhan waktu) tampil lebih dulu.
+    const list = [...(products || [])].sort((a, b) => Number(b.popularity_score || 0) - Number(a.popularity_score || 0));
     const byCat = new Map<string, ProductLike[]>();
     list.forEach((p) => {
       const k = p.category?.name || 'Lainnya';

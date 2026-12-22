@@ -15,6 +15,7 @@ import { rememberRedirect } from '@/app/utils/authRedirect';
 import { LoadError } from '@/app/components/AuthGate';
 import RichText from '@/app/components/ui/RichText';
 import AdSlot from '@/app/components/ads/AdSlot';
+import { RecommendedSection } from '@/app/components/recommend/Recommendations';
 import { Cover, EventDateArt, EventPhaseBadge } from '@/app/components/ui/cards';
 import { Badge, Breadcrumbs, Button, ButtonLink, Container, EmptyState, Eyebrow, Skeleton, StrikePrice, buttonClass } from '@/app/components/ui/primitives';
 import { avatarFallback, avatarUrl, cx, eventPhase, fmtDate, fmtTime, mediaUrl, parseDate, priceLabel, rupiah, stripHtml } from '@/app/components/ui/format';
@@ -331,6 +332,9 @@ export default function EventDetailClient({ slug }: { slug: string }) {
           </div>
         </aside>
       </Container>
+
+      {/* Peserta juga mengambil (Apriori) → serupa → populer */}
+      <RecommendedSection type="event" id={event.id} />
 
       {/* Bar daftar (mobile) */}
       {!reg && (

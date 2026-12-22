@@ -9,15 +9,16 @@ import { LoadError } from '@/app/components/AuthGate';
 import AdSlot, { IN_FEED_AFTER, InFeedAd } from '@/app/components/ads/AdSlot';
 import { ProductCard, type ProductLike } from '@/app/components/ui/cards';
 import { Button, CardGridSkeleton, Chips, Container, EmptyState, PageHeader, RuleLabel, SearchField, Stat, Tabs } from '@/app/components/ui/primitives';
-import { stripHtml, tidyTitle } from '@/app/components/ui/format';
+import { fuzzyScore, stripHtml, tidyTitle } from '@/app/components/ui/format';
 
-type Product = ProductLike & { id: number; description?: string; created_at?: string };
+type Product = ProductLike & { id: number; description?: string; created_at?: string; popularity_score?: number };
 type Owner = 'all' | 'free' | 'owned';
-type Sort = 'newest' | 'top_rated' | 'cheapest' | 'priciest';
+type Sort = 'newest' | 'popular' | 'top_rated' | 'cheapest' | 'priciest';
 
 const PAGE = 12;
 const SORTS: { value: Sort; label: string }[] = [
   { value: 'newest', label: 'Terbaru' },
+  { value: 'popular', label: 'Terpopuler' },
   { value: 'top_rated', label: 'Rating tertinggi' },
   { value: 'cheapest', label: 'Harga terendah' },
   { value: 'priciest', label: 'Harga tertinggi' },
@@ -62,16 +63,25 @@ export default function EProductsClient() {
   }, [products]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = search.trim();
+    // Pencarian tahan salah ketik; saat mencari, urutan "Terbaru" diganti urutan relevansi.
+    const relevance = new Map<Product, number>();
     const list = products.filter((p) => {
       if (category !== 'all' && (p.category?.name || 'Lainnya') !== category) return false;
       if (owner === 'free' && Number(p.price || 0) > 0) return false;
       if (owner === 'owned' && !p.is_purchased) return false;
-      if (q && !`${tidyTitle(p.title)} ${stripHtml(p.description)}`.toLowerCase().includes(q)) return false;
+      if (q) {
+        const score = fuzzyScore(q, [[tidyTitle(p.title), 3], [p.category?.name, 2], [p.author?.name, 1], [stripHtml(p.description, 600), 0.6]]);
+        if (!score) return false;
+        relevance.set(p, score);
+      }
       return true;
     });
     const by: Record<Sort, (a: Product, b: Product) => number> = {
-      newest: (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime(),
+      newest: q
+        ? (a, b) => (relevance.get(b) || 0) - (relevance.get(a) || 0)
+        : (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime(),
+      popular: (a, b) => Number(b.popularity_score || 0) - Number(a.popularity_score || 0),
       top_rated: (a, b) => Number(b.reviews_avg_rating || 0) - Number(a.reviews_avg_rating || 0),
       cheapest: (a, b) => Number(a.price || 0) - Number(b.price || 0),
       priciest: (a, b) => Number(b.price || 0) - Number(a.price || 0),

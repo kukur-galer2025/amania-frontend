@@ -1,7 +1,7 @@
 // Kartu konten editorial: event, kursus, e-produk, artikel.
 import React from 'react';
 import Link from 'next/link';
-import { BookOpen, CalendarDays, Clock, Layers, MapPin, PlayCircle, Star, Users } from 'lucide-react';
+import { BookOpen, CalendarDays, Clock, Layers, MapPin, PlayCircle, Star, TrendingUp, Users } from 'lucide-react';
 import {
   cx, dateParts, durationLabel, eventPhase, fmtDate, fmtTime, levelLabel, mediaUrl, priceLabel, stripHtml, tidyTitle,
 } from './format';
@@ -233,7 +233,18 @@ export type CourseLike = {
   description?: string | null;
   category?: { name?: string | null } | null;
   instructor?: { name?: string | null } | null;
+  is_trending?: boolean;
+  popularity_score?: number;
 };
+
+/** Penanda "Sedang populer" dari skor popularitas berpeluruhan waktu (backend). */
+export function TrendingBadge({ className }: { className?: string }) {
+  return (
+    <span className={cx('inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#0f1b3d] shadow-sm', className)}>
+      <TrendingUp size={11} strokeWidth={2.5} /> Populer
+    </span>
+  );
+}
 
 export function Rating({ value, count, className }: { value?: number | string | null; count?: number | null; className?: string }) {
   const v = Number(value || 0);
@@ -251,7 +262,9 @@ export function CourseCard({ course, className, href }: { course: CourseLike; cl
   const rating = course.avg_rating || course.reviews_avg_rating;
   return (
     <Link href={href ?? `/courses/${course.slug}`} className={cx('group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface card-lift', className)}>
-      <Cover src={course.thumbnail} title={course.title} label={course.category?.name || 'Kursus'} ratio="aspect-[16/9]" imgClassName="transition-transform duration-500 group-hover:scale-[1.03]" />
+      <Cover src={course.thumbnail} title={course.title} label={course.category?.name || 'Kursus'} ratio="aspect-[16/9]" imgClassName="transition-transform duration-500 group-hover:scale-[1.03]">
+        {course.is_trending && <TrendingBadge className="absolute left-3 top-3" />}
+      </Cover>
       <div className="flex flex-1 flex-col p-5">
         <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-accent-ink">{course.category?.name || 'Kursus'} · {levelLabel(course.level)}</p>
         <h3 className="mt-2 font-serif text-lg font-semibold leading-snug text-ink line-clamp-2 text-pretty">{course.title}</h3>
@@ -290,6 +303,8 @@ export type ProductLike = {
   is_purchased?: boolean;
   category?: { name?: string | null } | null;
   author?: { name?: string | null } | null;
+  is_trending?: boolean;
+  popularity_score?: number;
 };
 
 /** Sampul produk diletakkan utuh di atas "rak" (semua rasio tetap rapi). */
@@ -317,7 +332,10 @@ export function ProductShelf({ product, className, ratio = 'aspect-square', comp
 export function ProductCard({ product, className }: { product: ProductLike; className?: string }) {
   return (
     <Link href={`/e-products/${product.slug}`} className={cx('group flex flex-col', className)}>
-      <ProductShelf product={product} />
+      <div className="relative">
+        <ProductShelf product={product} />
+        {product.is_trending && <TrendingBadge className="absolute left-2.5 top-2.5" />}
+      </div>
       <div className="mt-4 flex flex-1 flex-col">
         <p className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-accent-ink">{product.category?.name || 'E-Produk'}</p>
         <h3 className="mt-1.5 font-serif text-[1.05rem] font-semibold leading-snug text-ink line-clamp-2"><span className="link-underline">{tidyTitle(product.title)}</span></h3>

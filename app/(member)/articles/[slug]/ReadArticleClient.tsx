@@ -57,7 +57,17 @@ export default function ReadArticleClient() {
         const jAll = await rAll.json().catch(() => null);
         if (!cancelled && jAll?.success) {
           const list: Article[] = Array.isArray(jAll.data) ? jAll.data : jAll.data?.data || [];
-          setOthers(list.filter((a) => a.slug !== slug).slice(0, 3));
+          // Urutan dari algoritma (kemiripan topik/kategori + popularitas), lalu artikel terbaru sebagai cadangan.
+          let ids: number[] = [];
+          try {
+            const rr = await apiFetch(`/recommendations?type=article&id=${jA.data.id}&limit=3`);
+            const jr = await rr.json();
+            if (rr.ok && jr.success) ids = (jr.data || []).map((x: { id: number }) => Number(x.id));
+          } catch { /* rekomendasi opsional */ }
+          const byId = new Map(list.map((a) => [Number(a.id), a]));
+          const picked = ids.map((id) => byId.get(id)).filter((a): a is Article => !!a && a.slug !== slug);
+          const rest = list.filter((a) => a.slug !== slug && !picked.includes(a));
+          if (!cancelled) setOthers([...picked, ...rest].slice(0, 3));
         }
       } catch {
         if (!cancelled) setStatus('error');
@@ -205,7 +215,7 @@ export default function ReadArticleClient() {
       {others.length > 0 && (
         <section className="border-t border-line bg-surface py-16">
           <Container>
-            <SectionHeader eyebrow="Baca juga" title="Artikel lainnya" href="/articles" />
+            <SectionHeader eyebrow="Baca juga" title="Bacaan terkait" href="/articles" />
             <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">{others.map((a) => <ArticleCard key={a.id} article={a} />)}</div>
           </Container>
         </section>

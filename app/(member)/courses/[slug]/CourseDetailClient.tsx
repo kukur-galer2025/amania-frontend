@@ -17,8 +17,9 @@ import RichText from '@/app/components/ui/RichText';
 import ShareButton from '@/app/components/ui/ShareButton';
 import AdSlot from '@/app/components/ads/AdSlot';
 import { PaymentDialog } from '@/app/components/ui/payment';
-import { Cover, CourseCard, Rating, type CourseLike } from '@/app/components/ui/cards';
-import { Breadcrumbs, Button, ButtonLink, Container, EmptyState, Eyebrow, SectionHeader, Skeleton, StrikePrice, buttonClass } from '@/app/components/ui/primitives';
+import { Cover, Rating, type CourseLike } from '@/app/components/ui/cards';
+import { RecommendedSection } from '@/app/components/recommend/Recommendations';
+import { Breadcrumbs, Button, ButtonLink, Container, EmptyState, Eyebrow, Skeleton, StrikePrice, buttonClass } from '@/app/components/ui/primitives';
 import { avatarFallback, avatarUrl, cx, durationLabel, fmtDate, levelLabel, priceLabel, stripHtml } from '@/app/components/ui/format';
 
 type Lesson = { id: number; title: string; is_preview?: boolean | number; duration_minutes?: number };
@@ -42,7 +43,6 @@ export default function CourseDetailClient() {
   const [course, setCourse] = useState<CourseDetail | null>(null);
   const [status, setStatus] = useState<'loading' | 'ok' | 'notfound' | 'error'>('loading');
   const [reload, setReload] = useState(0);
-  const [related, setRelated] = useState<CourseLike[]>([]);
   const [open, setOpen] = useState<Set<number>>(new Set());
   const [loggedIn, setLoggedIn] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
@@ -82,11 +82,6 @@ export default function CourseDetailClient() {
       } catch {
         if (!cancelled) setStatus('error');
       }
-      try {
-        const r = await apiFetch('/courses');
-        const j = await r.json();
-        if (!cancelled && r.ok && j.success) setRelated((j.data || []).filter((c: CourseLike) => c.slug !== slug).slice(0, 3));
-      } catch { /* rekomendasi opsional */ }
     })();
     return () => { cancelled = true; };
   }, [slug, reload, loadCourse]);
@@ -387,14 +382,8 @@ export default function CourseDetailClient() {
         </aside>
       </Container>
 
-      {related.length > 0 && (
-        <section className="border-t border-line bg-surface py-16">
-          <Container>
-            <SectionHeader eyebrow="Lanjutkan belajar" title="Kursus lainnya" href="/courses" />
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">{related.map((c) => <CourseCard key={c.slug} course={c} className="bg-paper" />)}</div>
-          </Container>
-        </section>
-      )}
+      {/* Sering diambil bersama (Apriori) → serupa → populer */}
+      <RecommendedSection type="course" id={course.id} />
 
       {/* Bar beli (mobile) */}
       <div data-mobile-buybar="lg" className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">

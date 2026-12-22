@@ -9,7 +9,7 @@ import { apiFetch } from '@/app/utils/api';
 import { LoadError } from '@/app/components/AuthGate';
 import { ArticleCard, type ArticleLike } from '@/app/components/ui/cards';
 import { Button, Chips, Container, EmptyState, PageHeader, SearchField, Skeleton } from '@/app/components/ui/primitives';
-import { cleanTags, stripHtml } from '@/app/components/ui/format';
+import { cleanTags, fuzzyScore, stripHtml } from '@/app/components/ui/format';
 
 type Article = ArticleLike & { id: number; tags?: string[] | null };
 const PAGE = 8;
@@ -64,13 +64,20 @@ export default function ArticlesClient() {
   }, [articles, tag]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return articles.filter((a) => {
+    const q = search.trim();
+    // Tahan salah ketik; hasil pencarian diurutkan menurut relevansi.
+    const relevance = new Map<Article, number>();
+    const list = articles.filter((a) => {
       if (category !== 'all' && (a.category?.name || 'Umum') !== category) return false;
       if (tag && !cleanTags(a.tags).includes(tag)) return false;
-      if (q && !`${a.title} ${stripHtml(a.content)} ${(a.tags || []).join(' ')}`.toLowerCase().includes(q)) return false;
+      if (q) {
+        const score = fuzzyScore(q, [[a.title, 3], [cleanTags(a.tags).join(' '), 2], [a.category?.name, 2], [stripHtml(a.content, 800), 0.6]]);
+        if (!score) return false;
+        relevance.set(a, score);
+      }
       return true;
     });
+    return q ? list.sort((x, y) => (relevance.get(y) || 0) - (relevance.get(x) || 0)) : list;
   }, [articles, search, category, tag]);
 
   const filtering = !!search.trim() || category !== 'all' || !!tag;

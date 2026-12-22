@@ -13,8 +13,9 @@ import RichText from '@/app/components/ui/RichText';
 import ShareButton from '@/app/components/ui/ShareButton';
 import { PaymentDialog } from '@/app/components/ui/payment';
 import PdfPreviewReader from '@/app/components/ui/PdfPreviewReader';
-import { ProductCard, ProductShelf, Rating, type ProductLike } from '@/app/components/ui/cards';
-import { Breadcrumbs, Button, ButtonLink, Container, EmptyState, Eyebrow, SectionHeader, Skeleton, StrikePrice, buttonClass } from '@/app/components/ui/primitives';
+import { RecommendedSection } from '@/app/components/recommend/Recommendations';
+import { ProductShelf, Rating, type ProductLike } from '@/app/components/ui/cards';
+import { Breadcrumbs, Button, ButtonLink, Container, EmptyState, Eyebrow, Skeleton, StrikePrice, buttonClass } from '@/app/components/ui/primitives';
 import { avatarFallback, avatarUrl, cx, fmtDate, priceLabel, stripHtml, tidyTitle } from '@/app/components/ui/format';
 
 type Review = { id: number; user_id?: number; rating: number; review?: string | null; created_at: string; user?: { name?: string; avatar?: string | null } };
@@ -35,7 +36,6 @@ export default function EProductDetailClient() {
   const [product, setProduct] = useState<Product | null>(null);
   const [status, setStatus] = useState<'loading' | 'ok' | 'notfound' | 'error'>('loading');
   const [reload, setReload] = useState(0);
-  const [related, setRelated] = useState<Product[]>([]);
   const [userId, setUserId] = useState<number | null>(null);
 
   const [payOpen, setPayOpen] = useState(false);
@@ -75,15 +75,6 @@ export default function EProductDetailClient() {
             .then((r) => r.json())
             .then((j) => { if (!cancelled && j?.success && j.data?.available) setPreview({ pages: j.data.pages, total: j.data.total, url: j.data.url }); })
             .catch(() => { /* pratinjau opsional */ });
-          try {
-            const r = await apiFetch('/e-products');
-            const j = await r.json();
-            if (!cancelled && r.ok && j.success) {
-              const others: Product[] = (j.data || []).filter((x: Product) => x.slug !== slug);
-              const same = others.filter((x) => x.category?.name === p.category?.name);
-              setRelated([...same, ...others.filter((x) => !same.includes(x))].slice(0, 4));
-            }
-          } catch { /* rekomendasi opsional */ }
         } else {
           setStatus(res.status === 404 ? 'notfound' : 'error');
         }
@@ -347,14 +338,8 @@ export default function EProductDetailClient() {
         </div>
       </Container>
 
-      {related.length > 0 && (
-        <section className="border-t border-line bg-surface py-16">
-          <Container>
-            <SectionHeader eyebrow="Mungkin Anda suka" title="Produk lainnya" href="/e-products" />
-            <div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-4">{related.map((p) => <ProductCard key={p.id} product={p} />)}</div>
-          </Container>
-        </section>
-      )}
+      {/* Sering dibeli bersama (Apriori) → serupa → populer */}
+      <RecommendedSection type="eproduct" id={product.id} />
 
       {/* Bar beli (mobile) */}
       <div data-mobile-buybar="sm" className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">

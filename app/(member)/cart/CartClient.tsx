@@ -9,6 +9,7 @@ import toast from 'react-hot-toast';
 import { apiFetch } from '@/app/utils/api';
 import { LoadError } from '@/app/components/AuthGate';
 import { PaymentDialog } from '@/app/components/ui/payment';
+import { CartSuggestions } from '@/app/components/recommend/Recommendations';
 import { ProductShelf, type ProductLike } from '@/app/components/ui/cards';
 import { ButtonLink, Container, EmptyState, PageHeader, PromoPriceRows, Skeleton, StrikePrice, buttonClass } from '@/app/components/ui/primitives';
 import { cx, priceLabel, rupiah, tidyTitle } from '@/app/components/ui/format';
@@ -126,7 +127,10 @@ export default function CartClient() {
         ) : status === 'error' ? (
           <LoadError title="Keranjang belum bisa dimuat" onRetry={() => { setStatus('loading'); fetchCart(); }} />
         ) : items.length === 0 ? (
-          <EmptyState icon={ShoppingBag} title="Keranjang masih kosong" description="Tambahkan materi webinar atau perangkat AI dari katalog, lalu bayar sekaligus di sini." action={<ButtonLink href="/e-products">Jelajahi e-produk</ButtonLink>} />
+          <div className="space-y-10">
+            <EmptyState icon={ShoppingBag} title="Keranjang masih kosong" description="Tambahkan materi webinar atau perangkat AI dari katalog, lalu bayar sekaligus di sini." action={<ButtonLink href="/e-products">Jelajahi e-produk</ButtonLink>} />
+            <CartSuggestions className="mx-auto max-w-2xl" />
+          </div>
         ) : (
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
             <div className="lg:col-span-8">
@@ -153,7 +157,10 @@ export default function CartClient() {
               </ul>
             </div>
 
-            <aside className="lg:col-span-4">
+            {/* Saran pelengkap: aturan "sering dibeli bersama" dari isi keranjang */}
+            <CartSuggestions className="order-last lg:col-span-8" />
+
+            <aside className="lg:col-span-4 lg:row-span-2 lg:row-start-1 lg:col-start-9">
               <div className="rounded-2xl border border-line bg-surface p-6 lg:sticky lg:top-[calc(var(--header-h)+1.5rem)]">
                 <p className="font-serif text-xl font-semibold text-ink">Ringkasan</p>
                 <dl className="mt-5 space-y-3 text-[14.5px]">

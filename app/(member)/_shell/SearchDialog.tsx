@@ -5,10 +5,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, CornerDownLeft, Loader2, Search, X } from 'lucide-react';
 import { apiFetch } from '@/app/utils/api';
-import { cx, fmtDate, mediaUrl, tidyTitle } from '@/app/components/ui/format';
+import { cx, fmtDate, fuzzyScore, mediaUrl, normalizeSearch, tidyTitle } from '@/app/components/ui/format';
 import { SEARCHABLE_PAGES } from './nav';
 
-type Hit = { id: number | string; title: string; link: string; image?: string | null; start_time?: string; author_name?: string; formatted_price?: string };
+type Hit = { id: number | string; title: string; link: string; image?: string | null; start_time?: string; available?: boolean; author_name?: string; category?: string | null; formatted_price?: string };
 
 /** Tombol pemicu pencarian di header. */
 export function SearchTrigger({ onOpen }: { onOpen: () => void }) {
@@ -64,9 +64,11 @@ export default function SearchDialog({ open, onClose }: { open: boolean; onClose
   const [events, setEvents] = useState<Hit[]>([]);
   const [articles, setArticles] = useState<Hit[]>([]);
   const [products, setProducts] = useState<Hit[]>([]);
+  const [courses, setCourses] = useState<Hit[]>([]);
+  const [suggestion, setSuggestion] = useState<string | null>(null);
 
   const query = q.trim();
-  const pages = query ? SEARCHABLE_PAGES.filter((p) => p.label.toLowerCase().includes(query.toLowerCase())).slice(0, 4) : [];
+  const pages = query ? SEARCHABLE_PAGES.filter((p) => fuzzyScore(query, p.label) > 0).slice(0, 4) : [];
 
   useEffect(() => {
     if (!open) return;
@@ -78,7 +80,8 @@ export default function SearchDialog({ open, onClose }: { open: boolean; onClose
   }, [open, onClose]);
 
   useEffect(() => {
-    if (!query) { setEvents([]); setArticles([]); setProducts([]); setLoading(false); return; }
+    const clear = () => { setEvents([]); setArticles([]); setProducts([]); setCourses([]); setSuggestion(null); };
+    if (!query) { clear(); setLoading(false); return; }
     setLoading(true);
     const ctrl = new AbortController();
     const t = setTimeout(async () => {
@@ -87,9 +90,10 @@ export default function SearchDialog({ open, onClose }: { open: boolean; onClose
         const json = await res.json();
         if (res.ok && json.success) {
           setEvents(json.events || []); setArticles(json.articles || []); setProducts(json.eproducts || []);
-        } else { setEvents([]); setArticles([]); setProducts([]); }
+          setCourses(json.courses || []); setSuggestion(json.suggestion || null);
+        } else clear();
       } catch {
-        if (!ctrl.signal.aborted) { setEvents([]); setArticles([]); setProducts([]); }
+        if (!ctrl.signal.aborted) clear();
       } finally {
         if (!ctrl.signal.aborted) setLoading(false);
       }
@@ -106,7 +110,7 @@ export default function SearchDialog({ open, onClose }: { open: boolean; onClose
   };
 
   if (!open) return null;
-  const total = pages.length + events.length + articles.length + products.length;
+  const total = pages.length + events.length + articles.length + products.length + courses.length;
 
   return (
     <div className="fixed inset-0 z-[90] flex items-start justify-center bg-[#0b1022]/60 px-3 pt-[8vh] backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }} role="dialog" aria-modal="true" aria-label="Pencarian">
@@ -139,11 +143,25 @@ export default function SearchDialog({ open, onClose }: { open: boolean; onClose
             </div>
           )}
 
+          {/* Saran ejaan dari pencarian tahan salah ketik */}
+          {query && suggestion && normalizeSearch(suggestion) !== normalizeSearch(query) && (
+            <p className="border-b border-line px-5 py-3 text-[13.5px] text-ink-2">
+              Mungkin maksud Anda{' '}
+              <button type="button" onClick={() => { setQ(suggestion); inputRef.current?.focus(); }} className="font-semibold text-accent-ink underline decoration-dotted underline-offset-4 hover:decoration-solid">
+                {suggestion}
+              </button>
+              ?
+            </p>
+          )}
+
           {query && pages.length > 0 && (
             <Group title="Halaman">{pages.map((p) => <Row onPick={close} key={p.href} href={p.href} title={p.label} />)}</Group>
           )}
           {events.length > 0 && (
-            <Group title="Webinar & Event">{events.map((e) => <Row onPick={close} key={`e-${e.id}`} href={e.link} title={e.title} image={e.image ?? null} meta={e.start_time ? fmtDate(e.start_time) : undefined} />)}</Group>
+            <Group title="Webinar & Event">{events.map((e) => <Row onPick={close} key={`e-${e.id}`} href={e.link} title={e.title} image={e.image ?? null} meta={[e.start_time ? fmtDate(e.start_time) : null, e.available === false ? 'Selesai' : null].filter(Boolean).join(' · ') || undefined} />)}</Group>
+          )}
+          {courses.length > 0 && (
+            <Group title="Kursus">{courses.map((c) => <Row onPick={close} key={`c-${c.id}`} href={c.link} title={c.title} image={c.image ?? null} meta={[c.author_name, c.formatted_price].filter(Boolean).join(' · ')} />)}</Group>
           )}
           {products.length > 0 && (
             <Group title="E-Produk">{products.map((p) => <Row onPick={close} key={`p-${p.id}`} href={p.link} title={p.title} image={p.image ?? null} meta={[p.author_name, p.formatted_price].filter(Boolean).join(' · ')} />)}</Group>
@@ -154,7 +172,7 @@ export default function SearchDialog({ open, onClose }: { open: boolean; onClose
           {query && !loading && total === 0 && (
             <div className="px-6 py-12 text-center">
               <p className="font-serif text-lg font-semibold text-ink">Tidak ada hasil untuk “{query}”</p>
-              <p className="mt-1 text-sm text-ink-3">Coba kata kunci yang lebih umum, misalnya “dosen” atau “AI”.</p>
+              <p className="mt-1 text-sm text-ink-3">Coba kata kunci yang lebih umum, misalnya “dosen” atau “AI”. Salah ketik kecil tetap kami kenali.</p>
             </div>
           )}
         </div>
