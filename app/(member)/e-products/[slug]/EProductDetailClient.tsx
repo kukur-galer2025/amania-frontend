@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { BadgeCheck, Download, FolderOpen, Infinity as InfinityIcon, Loader2, Lock, PackageX, ShoppingBag, Star, Wallet } from 'lucide-react';
+import { BadgeCheck, BookOpen, Download, FolderOpen, Infinity as InfinityIcon, Loader2, Lock, PackageX, ShoppingBag, Star, Wallet } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 import { apiFetch } from '@/app/utils/api';
@@ -12,6 +12,7 @@ import { LoadError } from '@/app/components/AuthGate';
 import RichText from '@/app/components/ui/RichText';
 import ShareButton from '@/app/components/ui/ShareButton';
 import { PaymentDialog } from '@/app/components/ui/payment';
+import PdfPreviewReader from '@/app/components/ui/PdfPreviewReader';
 import { ProductCard, ProductShelf, Rating, type ProductLike } from '@/app/components/ui/cards';
 import { Breadcrumbs, Button, ButtonLink, Container, EmptyState, Eyebrow, SectionHeader, Skeleton, StrikePrice, buttonClass } from '@/app/components/ui/primitives';
 import { avatarFallback, avatarUrl, cx, fmtDate, priceLabel, stripHtml, tidyTitle } from '@/app/components/ui/format';
@@ -40,6 +41,8 @@ export default function EProductDetailClient() {
   const [payOpen, setPayOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [cartBusy, setCartBusy] = useState(false);
+  const [preview, setPreview] = useState<{ pages: number; total: number; url: string } | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0);
@@ -68,6 +71,10 @@ export default function EProductDetailClient() {
           setStatus('ok');
           const mine = uid ? p.reviews?.find((r) => r.user_id === uid) : null;
           if (mine) { setRating(mine.rating); setComment(mine.review || ''); }
+          apiFetch(`/e-products/${slug}/preview`)
+            .then((r) => r.json())
+            .then((j) => { if (!cancelled && j?.success && j.data?.available) setPreview({ pages: j.data.pages, total: j.data.total, url: j.data.url }); })
+            .catch(() => { /* pratinjau opsional */ });
           try {
             const r = await apiFetch('/e-products');
             const j = await r.json();
@@ -218,6 +225,16 @@ export default function EProductDetailClient() {
           <div className="lg:col-span-6">
             <div className="md:sticky md:top-[calc(var(--header-h)+1.5rem)]">
               <ProductShelf product={product} ratio="aspect-square" className="rounded-2xl p-8 sm:p-12" />
+              {preview && (
+                <button type="button" onClick={() => setPreviewOpen(true)} className="group mt-4 flex w-full items-center gap-4 rounded-2xl border border-line bg-surface p-4 text-left transition-colors hover:border-accent">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-ink"><BookOpen size={20} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold text-ink">Baca gratis {preview.pages} halaman pertama</span>
+                    <span className="block text-[13px] text-ink-3">Langsung di browser, tanpa daftar{preview.total > preview.pages ? ` · dari ${preview.total} halaman` : ''}</span>
+                  </span>
+                  <span className="shrink-0 text-[13px] font-semibold text-ink group-hover:underline">Buka</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -260,13 +277,14 @@ export default function EProductDetailClient() {
             <section className="mt-12">
               <Eyebrow>{hasDesc ? 'Deskripsi' : 'Isi paket'}</Eyebrow>
               {hasDesc && <RichText html={product.description} quill className="mt-5" />}
-              <dl className={cx('grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-3', hasDesc ? 'mt-8' : 'mt-5')}>
+              <dl className={cx('grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line', preview?.total ? 'sm:grid-cols-4' : 'sm:grid-cols-3 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1', hasDesc ? 'mt-8' : 'mt-5')}>
                 {[
                   ['Berkas', product.materials_count ? `${product.materials_count} materi` : 'Digital'],
+                  ...(preview && preview.total ? [['Halaman', `${preview.total} hlm`]] : []),
                   ['Kategori', product.category?.name || 'E-Produk'],
                   ['Diperbarui', fmtDate(product.updated_at || product.created_at, { month: 'short', year: 'numeric' })],
                 ].map(([k, v]) => (
-                  <div key={k} className="bg-surface px-4 py-4 last:col-span-2 sm:last:col-span-1">
+                  <div key={k} className="bg-surface px-4 py-4">
                     <dt className="text-[11.5px] uppercase tracking-[0.12em] text-ink-3">{k}</dt>
                     <dd className="mt-1 font-medium text-ink">{v}</dd>
                   </div>
@@ -354,6 +372,19 @@ export default function EProductDetailClient() {
           <div className={cx('min-w-0 flex-1', (owned || !price) && 'ml-auto')}>{primary}</div>
         </div>
       </div>
+
+      {preview && (
+        <PdfPreviewReader
+          open={previewOpen}
+          onClose={() => setPreviewOpen(false)}
+          url={preview.url}
+          title={title}
+          totalPages={preview.total}
+          cta={owned
+            ? { label: 'Buka di Produk Saya', onClick: () => router.push('/my-e-products') }
+            : { label: price ? 'Beli sekarang' : 'Klaim gratis', onClick: () => { setPreviewOpen(false); buy(); }, busy }}
+        />
+      )}
 
       <PaymentDialog
         open={payOpen}

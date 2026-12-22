@@ -262,6 +262,22 @@ export default function BerandaClient() {
 
       <Container><AdSlot slot="beranda_tengah" className="mb-16 md:mb-24" /></Container>
 
+      {/* ═══════════ E-PRODUK ═══════════ */}
+      <section className="pb-16 md:pb-24">
+        <Container>
+          <SectionHeader eyebrow="Toko digital" title="Materi webinar & tools AI siap pakai" lead="Slide narasumber, template, dan aplikasi AI untuk mempercepat pekerjaan Anda." href="/e-products" linkLabel="Semua e-produk" />
+          {products === null ? (
+            <div className="grid grid-cols-2 gap-6 md:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="aspect-square rounded-xl" />)}</div>
+          ) : shelf.length === 0 ? (
+            <p className="text-ink-2">Belum ada e-produk.</p>
+          ) : (
+            <div className="grid grid-cols-2 gap-x-5 gap-y-10 md:grid-cols-4">
+              {shelf.map((p) => <ProductCard key={p.slug} product={p} />)}
+            </div>
+          )}
+        </Container>
+      </section>
+
       {/* ═══════════ KURSUS ═══════════ */}
       <section className="border-y border-line bg-surface py-16 md:py-24">
         <Container>
@@ -330,22 +346,6 @@ export default function BerandaClient() {
               </Link>
             </div>
           </aside>
-        </Container>
-      </section>
-
-      {/* ═══════════ E-PRODUK ═══════════ */}
-      <section className="border-t border-line py-16 md:py-24">
-        <Container>
-          <SectionHeader eyebrow="Toko digital" title="Materi webinar & tools AI siap pakai" lead="Slide narasumber, template, dan aplikasi AI untuk mempercepat pekerjaan Anda." href="/e-products" linkLabel="Semua e-produk" />
-          {products === null ? (
-            <div className="grid grid-cols-2 gap-6 md:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="aspect-square rounded-xl" />)}</div>
-          ) : shelf.length === 0 ? (
-            <p className="text-ink-2">Belum ada e-produk.</p>
-          ) : (
-            <div className="grid grid-cols-2 gap-x-5 gap-y-10 md:grid-cols-4">
-              {shelf.map((p) => <ProductCard key={p.slug} product={p} />)}
-            </div>
-          )}
         </Container>
       </section>
 

@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Award, CalendarDays, Clock, Download, FileText, Loader2, Lock, MapPin, PlayCircle, Video } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 import { apiFetch } from '@/app/utils/api';
+import { certificateFileName, downloadBlob } from '@/app/utils/download';
 import { LoadError } from '@/app/components/AuthGate';
 import RichText from '@/app/components/ui/RichText';
 import ShareButton from '@/app/components/ui/ShareButton';
@@ -18,7 +20,7 @@ type RoomEvent = {
   slug: string; title: string; image?: string | null; description?: string; venue?: string | null;
   start_time?: string; end_time?: string | null; join_link?: string | null; join_instructions?: string | null;
   recording_link?: string | null; certificate_link?: string | null; certificate_tier?: string | null;
-  materials?: Material[]; speakers?: Speaker[]; user_registration?: { tier?: string } | null;
+  materials?: Material[]; speakers?: Speaker[]; user_registration?: { tier?: string; certificate_status?: 'ready' | 'waiting' | 'locked' | 'pending'; certificate_code?: string | null } | null;
 };
 
 function useCountdown(start?: string) {
@@ -37,23 +39,6 @@ function useCountdown(start?: string) {
     return () => clearInterval(id);
   }, [start]);
   return left;
-}
-
-async function downloadBlob(path: string, filename: (b: Blob) => string, fallbackError: string) {
-  const res = await apiFetch(path);
-  if (!res.ok) {
-    const isJson = res.headers.get('content-type')?.includes('application/json');
-    throw new Error(isJson ? (await res.json()).message || fallbackError : fallbackError);
-  }
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename(blob);
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
 }
 
 export default function MyEventDetailClient({ slug }: { slug: string }) {
@@ -94,6 +79,26 @@ export default function MyEventDetailClient({ slug }: { slug: string }) {
     }
   };
 
+  const downloadCertificate = async () => {
+    if (!event || busy) return;
+    setBusy('certificate');
+    const tid = toast.loading('Menyiapkan sertifikat…');
+    try {
+      await downloadBlob(`/my-events/${event.slug}/certificate`, certificateFileName(event.title), 'Gagal mengunduh sertifikat.');
+      toast.success('Sertifikat diunduh.', { id: tid });
+      // Nomor sertifikat dibuat saat unduhan pertama; ambil ulang agar langsung tampil.
+      if (!event.user_registration?.certificate_code) {
+        const res = await apiFetch(`/my-events/${event.slug}`);
+        const json = await res.json().catch(() => null);
+        if (res.ok && json?.success) setEvent(json.data);
+      }
+    } catch (e) {
+      toast.error((e as Error).message, { id: tid });
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const material = async (m: Material) => {
     if (busy) return;
     setBusy(`m${m.id}`);
@@ -119,7 +124,9 @@ export default function MyEventDetailClient({ slug }: { slug: string }) {
   const premium = tier === 'premium';
   const phase = eventPhase(event.start_time, event.end_time);
   const materials = event.materials || [];
-  const certLocked = event.certificate_tier === 'premium' && !premium;
+  const certStatus = event.user_registration?.certificate_status;
+  const certCode = event.user_registration?.certificate_code;
+  const certLocked = certStatus ? certStatus === 'locked' : event.certificate_tier === 'premium' && !premium;
   const hasAccess = !!(event.join_link || event.join_instructions || event.recording_link);
 
   return (
@@ -236,13 +243,21 @@ export default function MyEventDetailClient({ slug }: { slug: string }) {
             <p className="flex items-center gap-2 font-serif text-lg font-semibold text-ink"><Award size={18} className="text-accent" />Sertifikat</p>
             {certLocked ? (
               <p className="mt-2 text-[14px] leading-relaxed text-ink-2">Sertifikat event ini khusus peserta Premium.</p>
-            ) : event.certificate_link ? (
+            ) : certStatus === 'ready' ? (
               <>
-                <p className="mt-2 text-[14px] text-ink-2">Sertifikat Anda sudah terbit.</p>
-                <a href={event.certificate_link} target="_blank" rel="noopener noreferrer" className={buttonClass('primary', 'md', 'mt-4 w-full')}><Download size={15} />Klaim sertifikat</a>
+                <p className="mt-2 text-[14px] leading-relaxed text-ink-2">Sertifikat Anda sudah terbit, lengkap dengan nomor dan QR untuk verifikasi keaslian.</p>
+                <Button className="mt-4 w-full" onClick={downloadCertificate} disabled={!!busy}>{busy === 'certificate' ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}Unduh sertifikat (PDF)</Button>
+                {certCode && (
+                  <p className="mt-3 text-[12.5px] text-ink-3">
+                    No. <span className="font-mono font-semibold text-ink-2">{certCode}</span> · <Link href={`/verifikasi/?kode=${encodeURIComponent(certCode)}`} className="font-medium text-ink underline-offset-2 hover:underline">Cek keaslian</Link>
+                  </p>
+                )}
               </>
             ) : (
-              <p className="mt-2 text-[14px] leading-relaxed text-ink-2">{phase === 'past' ? 'Sertifikat sedang diproses panitia.' : 'Tersedia setelah event selesai dan absensi diisi.'}</p>
+              <p className="mt-2 text-[14px] leading-relaxed text-ink-2">{phase === 'past' ? 'Sertifikat sedang disiapkan.' : 'Sertifikat bisa diunduh otomatis begitu event selesai.'}</p>
+            )}
+            {!certLocked && event.certificate_link && (
+              <a href={event.certificate_link} target="_blank" rel="noopener noreferrer" className={buttonClass('outline', 'md', 'mt-3 w-full')}><FileText size={15} />Berkas dari penyelenggara</a>
             )}
           </div>
 

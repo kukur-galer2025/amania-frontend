@@ -31,6 +31,7 @@ const COLUMNS = [
     links: [
       { label: 'Tentang Kami', href: '/tentang-kami' },
       { label: 'Pusat Bantuan', href: '/support' },
+      { label: 'Verifikasi Sertifikat', href: '/verifikasi' },
       { label: 'Kebijakan Privasi', href: '/kebijakan-privasi' },
       { label: 'Syarat & Ketentuan', href: '/syarat-ketentuan' },
     ],

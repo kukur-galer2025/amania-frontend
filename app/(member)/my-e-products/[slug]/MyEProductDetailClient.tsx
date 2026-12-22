@@ -11,16 +11,17 @@ import { ProductShelf, type ProductLike } from '@/app/components/ui/cards';
 import { Breadcrumbs, Button, ButtonLink, Container, EmptyState, Eyebrow, Skeleton } from '@/app/components/ui/primitives';
 import { cx, tidyTitle } from '@/app/components/ui/format';
 
-type Material = { id: number; title: string; type: string; file_path?: string | null; link?: string | null; link_url?: string | null };
+type Material = { id: number; title: string; type: string; file_path?: string | null; file_ext?: string | null; link?: string | null; link_url?: string | null };
 type Owned = ProductLike & { id: number; materials?: Material[] };
 
-const isHtml = (m: Material) => m.type === 'file' && /\.html?$/i.test(m.file_path || '');
+const extOf = (m: Material) => (m.file_ext || m.file_path?.split('.').pop() || '').toLowerCase();
+const isHtml = (m: Material) => m.type === 'file' && /^html?$/.test(extOf(m));
 const isVideoLink = (m: Material) => m.type === 'link' && /youtu|vimeo|drive\.google.*video|\.mp4/i.test(m.link_url || m.link || '');
 
 function kindLabel(m: Material) {
   if (m.type === 'link') return isVideoLink(m) ? { icon: PlayCircle, label: 'Video', action: 'Tonton' } : { icon: Link2, label: 'Tautan', action: 'Buka tautan' };
   if (isHtml(m)) return { icon: Globe, label: 'Halaman web', action: 'Buka' };
-  return { icon: FileText, label: (m.file_path?.split('.').pop() || 'Berkas').toUpperCase(), action: 'Unduh' };
+  return { icon: FileText, label: (extOf(m) || 'Berkas').toUpperCase(), action: 'Unduh' };
 }
 
 export default function MyEProductDetailClient({ slug }: { slug: string }) {
