@@ -12,7 +12,7 @@ import { LoadError } from '@/app/components/AuthGate';
 import ShareButton from '@/app/components/ui/ShareButton';
 import { ArticleCard, Cover, type ArticleLike } from '@/app/components/ui/cards';
 import { Breadcrumbs, ButtonLink, Container, EmptyState, Eyebrow, SectionHeader, Skeleton } from '@/app/components/ui/primitives';
-import { avatarFallback, avatarUrl, fmtDate, stripHtml } from '@/app/components/ui/format';
+import { avatarFallback, avatarUrl, cleanTags, fmtDate, stripHtml } from '@/app/components/ui/format';
 
 type Article = ArticleLike & { id: number; tags?: string[] | null; author?: { name?: string | null; avatar?: string | null } | null };
 
@@ -175,9 +175,12 @@ export default function ReadArticleClient() {
 
             <div id="isi-artikel" className="prose-amn [&_h2]:scroll-mt-[calc(var(--header-h)+1.5rem)] [&_h3]:scroll-mt-[calc(var(--header-h)+1.5rem)]" dangerouslySetInnerHTML={{ __html: prepared.body }} />
 
-            {!!article.tags?.length && (
-              <div className="mt-12 flex flex-wrap gap-2 border-t border-line pt-8">
-                {article.tags.map((t) => <span key={t} className="rounded-full border border-line bg-surface px-3 py-1.5 text-[13px] text-ink-2">#{t}</span>)}
+            {cleanTags(article.tags).length > 0 && (
+              <div className="mt-12 flex flex-wrap items-center gap-2 border-t border-line pt-8">
+                <span className="mr-1 text-[11.5px] font-semibold uppercase tracking-[0.16em] text-ink-3">Topik</span>
+                {cleanTags(article.tags).map((t) => (
+                  <Link key={t} href={`/articles/?topik=${encodeURIComponent(t)}`} className="rounded-full border border-line bg-surface px-3 py-1.5 text-[13px] text-ink-2 hover:border-line-strong hover:text-ink">{t}</Link>
+                ))}
               </div>
             )}
 

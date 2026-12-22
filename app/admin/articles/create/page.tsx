@@ -185,7 +185,7 @@ export default function CreateArticlePage() {
             <div className="pt-2 md:pt-4">
               <label className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 md:mb-3 flex items-center gap-1.5 md:gap-2">
                 <Hash size={12} className={`${validationErrors.tags ? 'text-rose-500' : 'text-indigo-500'} md:w-3.5 md:h-3.5`} /> 
-                <span className={validationErrors.tags ? 'text-rose-500' : ''}>Tags (Pisahkan dengan koma)</span>
+                <span className={validationErrors.tags ? 'text-rose-500' : ''}>Tags: kata kunci singkat, pisahkan dengan koma (maks. 8)</span>
               </label>
               <input 
                 type="text" 

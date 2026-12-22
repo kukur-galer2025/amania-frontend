@@ -9,7 +9,7 @@ import { apiFetch } from '@/app/utils/api';
 import { LoadError } from '@/app/components/AuthGate';
 import { ArticleCard, type ArticleLike } from '@/app/components/ui/cards';
 import { Button, Chips, Container, EmptyState, PageHeader, SearchField, Skeleton } from '@/app/components/ui/primitives';
-import { stripHtml } from '@/app/components/ui/format';
+import { cleanTags, stripHtml } from '@/app/components/ui/format';
 
 type Article = ArticleLike & { id: number; tags?: string[] | null };
 const PAGE = 8;
@@ -22,6 +22,13 @@ export default function ArticlesClient() {
   const [category, setCategory] = useState('all');
   const [tag, setTag] = useState<string | null>(null);
   const [visible, setVisible] = useState(PAGE);
+
+  // Topik dari tautan di halaman baca (/articles/?topik=...)
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get('topik');
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (t) setTag(t);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -50,15 +57,17 @@ export default function ArticlesClient() {
 
   const tags = useMemo(() => {
     const m = new Map<string, number>();
-    for (const a of articles) for (const t of a.tags || []) m.set(t, (m.get(t) || 0) + 1);
-    return [...m].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([t]) => t);
-  }, [articles]);
+    for (const a of articles) for (const t of cleanTags(a.tags)) m.set(t, (m.get(t) || 0) + 1);
+    const top = [...m].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([t]) => t);
+    // Topik yang sedang dipilih (mis. dari tautan halaman baca) selalu tampil.
+    return tag && !top.includes(tag) && m.has(tag) ? [tag, ...top.slice(0, 13)] : top;
+  }, [articles, tag]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return articles.filter((a) => {
       if (category !== 'all' && (a.category?.name || 'Umum') !== category) return false;
-      if (tag && !(a.tags || []).includes(tag)) return false;
+      if (tag && !cleanTags(a.tags).includes(tag)) return false;
       if (q && !`${a.title} ${stripHtml(a.content)} ${(a.tags || []).join(' ')}`.toLowerCase().includes(q)) return false;
       return true;
     });
@@ -120,7 +129,7 @@ export default function ArticlesClient() {
               <AdSlot slot="artikel_daftar" className="mx-auto max-w-sm lg:max-w-none" />
               {tags.length > 0 && (
                 <div>
-                  <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-ink-3">Topik</p>
+                  <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-ink-3">Topik populer</p>
                   <div className="mt-4 flex flex-wrap gap-2">
                     {tags.map((t) => (
                       <button
@@ -132,7 +141,7 @@ export default function ArticlesClient() {
                           ? 'rounded-full border border-ink bg-ink px-3 py-1.5 text-[13px] font-medium text-paper'
                           : 'rounded-full border border-line bg-surface px-3 py-1.5 text-[13px] text-ink-2 hover:border-line-strong hover:text-ink'}
                       >
-                        #{t}
+                        {t}
                       </button>
                     ))}
                   </div>

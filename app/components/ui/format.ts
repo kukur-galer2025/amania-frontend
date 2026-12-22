@@ -172,3 +172,20 @@ export function initials(text?: string | null, n = 2): string {
 export function cx(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(' ');
 }
+
+/**
+ * Tag artikel yang layak tampil: kata kunci pendek, bukan kalimat.
+ * Bila daftar tag berisi kalimat (paragraf yang tertempel lalu terpecah di
+ * koma), seluruh daftar dianggap rusak dan tidak ditampilkan.
+ * (Aturan sama dengan App\Support\ArticleTags di backend.)
+ */
+export function cleanTags(tags?: string[] | null, max = 8): string[] {
+  const out = new Map<string, string>();
+  for (const raw of tags || []) {
+    const t = String(raw ?? '').trim().replace(/^#+/, '').replace(/\s+/g, ' ').trim();
+    if (!t) continue;
+    if (t.length > 32 || t.split(' ').length > 4 || /[.!?;:—]/.test(t)) return [];
+    if (!out.has(t.toLowerCase())) out.set(t.toLowerCase(), t);
+  }
+  return [...out.values()].slice(0, max);
+}
